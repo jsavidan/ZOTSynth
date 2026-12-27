@@ -831,3 +831,9 @@ FPGA pour la comparaison H2 sur vecteurs réels.
 **Preuves** : `resultats/z11/` (NOTE-Z11.md, readiness_z2.txt,
 analyse_dumps_z11.txt, compare_filt_s2_self_test.txt, dumps/,
 zexall-z11.log), `scripts/z11/` (4 outils).
+
+**Post-scriptum Z11** : note INBOX déposée à MNS/S2 (autorisée Jérôme)
+— `2026-12-27-info-zotsynth-z11-livrables-s2.md` : livrables oracle
+(10 vecteurs filtrés prêts, outil compare_filt_s2.py auto-testé 5/5,
+grille R11) + question unique sur le format d'export FPGA attendu pour
+H2. Consigné NOTE-Z11 §7.

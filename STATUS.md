@@ -238,7 +238,9 @@ Dernière mise à jour : 27/12/2026 ~23:00 (session Z11, terminée).
   §7 T5 complète) + outil prêt dès réception d'un export FPGA s16le
   48 kHz. Preuves : `resultats/z11/` (NOTE-Z11.md, readiness_z2.txt,
   analyse_dumps_z11.txt, compare_filt_s2_self_test.txt, dumps/,
-  zexall-z11.log), `scripts/z11/` (4 outils).
+  zexall-z11.log), `scripts/z11/` (4 outils). Note INBOX déposée à
+  MNS/S2 (`2026-12-27-info-zotsynth-z11-livrables-s2.md`, autorisée
+  Jérôme) : livrables + question format d'export FPGA pour H2.
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

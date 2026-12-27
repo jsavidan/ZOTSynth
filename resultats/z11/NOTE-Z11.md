@@ -131,3 +131,14 @@ qualifiés PHASE-DECIM** vs seuils ≤ 2 / ≤ 0,5 ; tout AUTRE → alerte.
   auto-tests discriminants 5/5.
 - En attente côté MNS : go S2a (acte Jérôme sur la tolérance R11),
   puis export FPGA pour la comparaison H2 sur vecteurs réels.
+
+## 7. Post-scriptum — note INBOX déposée à MNS/S2 (autorisée Jérôme)
+
+`2026-12-27-info-zotsynth-z11-livrables-s2.md` (nouveau thread, 2
+échanges max) : livrables oracle Z11 (readiness 66 contrôles, 2
+nouveaux vecteurs res sweep LP/HP, couverture §7 T5 complète, outil
+`compare_filt_s2.py` auto-testé 5/5, grille R11 implémentée) +
+**question unique** : confirmation du format d'export FPGA prévu pour
+la comparaison H2 (l'outil attend du s16le 48 kHz grille unités mix
+PE=765). Coquille « derriére » corrigée et paragraphe restauré après
+une édition fautive — note relue complète avant dépôt définitif.
