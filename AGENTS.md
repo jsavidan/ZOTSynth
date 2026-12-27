@@ -19,7 +19,16 @@ Co-développé : Jérôme (arbitrages) + sessions IA (Vibe/Mistral).
 - **Frontière** : ZOTSynth ne modifie **jamais** MNS ni MSS. Lecture seule
   sur `/Volumes/Fichiers 2/MNS` et `/Volumes/Fichiers 2/MSS`. Tous les
   fichiers produits par ZOTSynth vivent dans `/Volumes/Fichiers 2/ZOTSynth`.
+- **Exception actée (27/12/2026)** : le canal **INBOX MNS**
+  (`/Volumes/Fichiers 2/MNS/specs/INBOX/`, voir le README du dossier) est
+  le seul chemin d'écriture sanctionné vers MNS — y déposer uniquement les
+  réponses aux questions adressées à l'agent ZOTSynth (section « Réponse »
+  du fichier daté concerné), jamais d'autre modification MNS.
 - Les références à MNS se font **par chemin absolu uniquement**.
+- **Horloge AY oracle** : fA = **1 750 000 Hz** (ACTÉ ADR-HORLOGE MNS
+  27/12/2026, mesure S1 ce_psg = 112 MHz/64) — constante unique
+  paramétrique (`AY_DEFAULT_FA`), jamais codée en dur dans les formules.
+  Toute retouche = régénération des vecteurs (R10).
 
 ## Principes non négociables (brief Jérôme, 27/12/2026)
 

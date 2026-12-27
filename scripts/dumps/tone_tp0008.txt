@@ -1,11 +1,11 @@
-# tone_tp0008 — Ton canal A fixe, TP=8 → fT = fA/(16·TP) = 13855.1 Hz, vol 15
+# tone_tp0008 — Ton canal A fixe, TP=8 → fT = fA/(16·TP) = 13671.9 Hz, vol 15
 # Généré par scripts/gen_dump_scripts.py (ZOTSynth Z1).
 # Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
-# Attendu : signal carré entre 0 et 255 à 13855.1 Hz (période 0.07 ms).
+# Attendu : signal carré entre 0 et 255 à 13671.9 Hz (période 0.07 ms).
 name tone_tp0008
-desc Ton canal A fixe, TP=8 → fT = fA/(16·TP) = 13855.1 Hz, vol 15
+desc Ton canal A fixe, TP=8 → fT = fA/(16·TP) = 13671.9 Hz, vol 15
 load 0x8000
 duration_ms 20
-fa 1773450
+fa 1750000
 fs 48000
 hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3E ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 01 FD FF 3E 00 ED 79 01 FD BF 3E 08 ED 79 01 FD FF 3E 01 ED 79 01 FD BF 3E 00 ED 79 18 FE

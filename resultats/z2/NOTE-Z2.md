@@ -40,6 +40,35 @@ Arbitrages Jérôme requis : voir §6.
     CLIP ; capture atomique des paramètres à la frontière d'échantillon ;
     changement de mode **ne réinitialise pas** les intégrateurs.
 
+## 2bis. Entrées normatives MNS/S1 (ADR actés 27/12/2026, via INBOX MNS)
+
+Déposées dans `/Volumes/Fichiers 2/MNS/specs/INBOX/2026-12-27-actions-zotsynth-z2.md`
+après les ADR actés par Jérôme côté MNS/S1 (audit
+`/Volumes/Fichiers 2/MNS/resultats/s1-ref/baseline-audit.md`) :
+
+- **ADR-HORLOGE (ACTÉ)** : fA oracle **1 773 450 → 1 750 000 Hz**
+  (ce_psg = clk_sys/64 = 112 MHz/64, mesure S1
+  `resultats/s1-ref/clocks-analysis.md`). **Appliqué** : `AY_DEFAULT_FA`
+  = 1750000, générateur de scripts et analyse alignés ; **24 dumps Z1
+  régénérés** dans `resultats/z2/dumps-z1-regen/` (sidecars à jour,
+  manifeste `SHA256SUMS.txt`, analyse 423/423
+  `resultats/z2/analyse_dumps_z1_regen.txt`, rejouabilité 24/24).
+  Action 3 de l'ADR : **LUT/filtre à fs = 1 750 000 Hz** — voir §4bis.
+- **ADR-NC2 (ACTÉ, option B)** : interception dans `zxspectrum.sv` en
+  amont du PSG, `YM2149.vhd` inchangé. Oracle : mode SPA à décodage
+  **index 8 bits** (`index_mask` 0xFF) avec carte $00-$19 ; mode Z1
+  conserved (wrap 4 bits, bit-identique). Appliqué dans la conception
+  §3.
+- **ADR-NC3 (ACTÉ)** : LFSR `bit0^bit2` conservé — **aucune action**
+  (oracle Z1 déjà conforme, vérifié `ay.c`).
+- **NC-1** : déjà arbitré Z1/Q1 — **aucune action** (formes 4-7 à 31).
+- **NC-4** (init LFSR/tons sans reset) : audit confirme init FPGA
+  déterministe à 0 au power-cycle MiST = init oracle (H6c) → pas de
+  divergence attendue ; documenté.
+- Réponse déposée dans l'INBOX MNS (canal inter-agents prévu par son
+  README) avec un **point d'attention fs filtre** (§4bis) soumis à
+  confirmation Jérôme.
+
 ## 3. Carte des registres SPA-8913 (spec §2) et conventions proposées
 
 | Reg | Accès spec | Défaut | Proposition oracle (sauf veto §6) |
@@ -64,9 +93,9 @@ l'oracle SPA modélise la puce cible, pas le core actuel.
 
 ## 4. Chaîne filtrée — modèle proposé (double)
 
-- **Cadence** : le filtre tourne à fs oracle (défaut 48000 Hz,
-  paramétrique — fs réelle du core mesurée en S1, spec §6bis), un pas TPT
-  par échantillon, consommant le mix échantillonné (même mécanisme Z1).
+- **Cadence** : voir §4bis — filtre à **1 pas TPT par tick AY**
+  (fA = 1 750 000 Hz, ADR-HORLOGE action 3 + verdict fs S1), coefficients
+  calculés à fs = fA ; export décimé à fs_export paramétrique.
 - **Coefficients** (double, recalculés à chaque frontière d'échantillon
   depuis le triplet capturé — capture atomique spec §4/§5.8) :
   - fc(c) = 40 × 300^(c/127) Hz (spec AT2150A §5.2, reprise SPA §6bis) ;
@@ -98,6 +127,29 @@ l'oracle SPA modélise la puce cible, pas le core actuel.
   doit être **bit-identique au dump Z1** correspondant (preuve
   oracle-interne de la non-régression baseline, spec §5).
 
+## 4bis. Cadence du filtre oracle (conséquence ADR-HORLOGE action 3)
+
+`clocks-analysis.md` (S1) verdict : **AUDIO_FS_HZ = 1 750 000 Hz** — le
+signal PSG (psg_left/right) est mis à jour à ce_psg ; « la fs pertinente
+pour le filtre SVF de la SPA-8913 est 1,75 MHz », recommandation filtrer
+à 1,75 MHz en amont du mixeur audio. ADR-HORLOGE action 3 (actée) :
+LUT Q2.30 à fs = 1 750 000 Hz.
+
+Conséquence pour l'oracle Z2 (proposition déposée en INBOX, en attente de
+confirmation Jérôme) :
+- **Filtre à 1 pas TPT par tick AY** (cadence = fA = 1 750 000 Hz),
+  coefficients g/a1/a2/a3/k calculés à **fs = fA** ;
+- entrée du filtre à chaque tick : x = mix courant << 20 (sample-and-hold,
+  scaling Q1 inchangé — les propriétés de calibration sont indépendantes
+  de fs) ;
+- **export décimé** à fs_export paramétrique (défaut 48 000 Hz) : le
+  sidecar documente fs_filter (1 750 000) et fs_export distincts + phase
+  de décimation (valeur tenue au dernier pas ≤ t_k, même convention que
+  l'échantillonnage Z1) ;
+- l'alignement de la décimation avec le point de comparaison FPGA reste
+  à arbitrer en S2/S3.
+
+
 ## 5. Hypothèses (tranché par le contexte, sauf veto)
 
 - H1. Défauts reset SPA (spec §2) : CONFIG=$00 (LP), CUTOFF=127,
@@ -116,37 +168,25 @@ l'oracle SPA modélise la puce cible, pas le core actuel.
   VOL=64/LP), balayages CUTOFF × LP/BP/HP et RESONANCE (T5), dump CLIP
   (T7), dump détection (T4).
 
-## 6. Questions soumises à arbitrage Jérôme
+## 6. Arbitrages Jérôme (27/12/2026, session Z2) — ACTÉS
 
-- **Q1. Format d'export filtré** : proposition **s16le signé** (BP/HP et
-  ringing sont bipolaires ; la grille reste les unités DAC/mix, pleine
-  échelle 3 canaux = 765 comme les dumps bruts) + confirmation du scaling
-  **x = mix << 20 / y = y >> 20** (dérivation §4 : unique shift préservant
-  les deux propriétés de calibration AT2150A). Alternatives : u16le
-  offset-binaire, u16le clampé (perte d'information — déconseillé).
-- **Q2. Détection CLIP dans l'oracle double** : proposition =
-  checkpoints double contre les rails Q2.30 [-4 ; 4−2^-30] aux points
-  figés par le modèle STonSynth (après chaque produit, v3/v1/v2, ic1/ic2,
-  expression HP, produit de gain, conversion de sortie) ; convention de
-  bord documentée (valeur double strictement au-delà du rail → CLIP ;
-  cas à ±1 LSB Q2.30 du rail = ambigu, documenté). Alternative : sensor
-  Q2.30 parallèle exact (l'oracle contiendrait du Q2.30 en sensor
-  uniquement — alourdit, à réserver si T7 exige une prédiction bit-exacte).
-- **Q3. Registres $18/$19 en Z2** : proposition = présence dans la carte
-  avec **sémantique UART idle** (MSTATUS lu = $00 — RXRDY=0, TXBUSY=0 ;
-  MDATA lu = 0 ; écriture MDATA acceptée et dropping documenté
-  « transport UART en Z3 ») ; le transport RX/TX fichier/pipe arrive en
-  Z3 (brief). Alternative : report complet de $18/$19 à Z3.
-- **Q4. Conventions de registre** (pack, veto global possible) :
-  (a) lectures des registres W ($10-$13) → **0** (colonne accès W
-  stricte, spec §2+§3) — y compris CONFIG malgré la note « lus 0 » ;
-  (b) **MODE=3 → LP** (convention AT2150A « défaut du switch », modèle
-  STonSynth) ; (c) RESONANCE : bits 7:4 **masqués** à l'écriture (ligne
-  AT2150A) plutôt que rejetée ; (d) $14 réservé : lecture 0, écriture
-  ignorée.
-- **Q5. Vecteurs Z2** : validation de l'ensemble H5 (non-régression raw
-  24 scripts, point de contrôle §5, balayages T5, CLIP T7, détection T4
-  avec reglog) — ajouts/retraits bienvenus.
+- **Q1** : export filtré **s16le signé** + scaling **x = mix << 20 /
+  y = y >> 20** (décalage arithmétique). Grille = unités DAC/mix
+  (pleine échelle 3 canaux = 765, mêmes nombres que les dumps bruts) ;
+  sidecar champ « format » documenté.
+- **Q2** : détection CLIP par **checkpoints double contre les rails
+  Q2.30** [-4 ; 4−2^-30] aux points figés (produits, v3/v1/v2, ic1/ic2,
+  HP, gain, conversion de sortie) ; convention de bord : strictement
+  au-delà du rail → CLIP, cas à ±1 LSB documentés comme ambigus.
+- **Q3** : **$18/$19 câblés en Z2 avec sémantique UART idle** (MSTATUS
+  lu = $00, MDATA lu = 0, écriture MDATA acceptée et droppée,
+  « transport en Z3 » documenté).
+- **Q4** : pack conventions **acté** — (a) lectures registres W
+  ($10-$13) → 0 ; (b) MODE=3 → LP ; (c) RESONANCE bits 7:4 masqués à
+  l'écriture ; (d) $14 réservé : lecture 0, écriture ignorée.
+- **Q5** : ensemble de vecteurs **(a)-(e) + reglog** acté (non-régression
+  raw 24 scripts, point de contrôle §5, balayages T5, CLIP T7, détection
+  T4).
 
 ## 7. Grille de verdict pré-enregistrée (R11)
 

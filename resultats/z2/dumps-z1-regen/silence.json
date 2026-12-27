@@ -1,0 +1,18 @@
+{
+  "name": "silence",
+  "desc": "Baseline silence : tous volumes à 0 (état après reset), 50 ms",
+  "date_utc": "2026-12-27T14:10:17Z",
+  "fa_hz": 1750000.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 50.0,
+  "samples": 2401,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "silence.pcm",
+  "pcm_sha256": "8eb0ba41323a0f52a8b90d0465dc801fd093623013e1716ca45e63f035dc6a15",
+  "script_file": "scripts/dumps/silence.txt",
+  "script_sha256": "790f21794116a913f4f237b6799fb5abed10a49682f40c8b599ad7fe0c5fc1fa",
+  "command": "./aydump scripts/dumps/silence.txt resultats/z2/dumps-z1-regen",
+  "fork_commit": "b8bbcd40c0d53b87c11ba7d84b48e3c9abc825a0",
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

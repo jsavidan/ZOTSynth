@@ -16,7 +16,8 @@
  *     l'audio.c de l'AT2150A côté MSS (non-conformité (4), corrigé en C2).
  *     L'oracle implémente la spec : formes 4-7 maintenues à 31.
  *
- * Cadences (fA = horloge AY paramétrique, défaut 1773450 Hz, rôle de
+ * Cadences (fA = horloge AY paramétrique, défaut 1750000 Hz (ADR-HORLOGE
+ * MNS acté 27/12/2026), rôle de
  * ce_psg dans le core ; jamais codée en dur dans les formules) :
  *   fT = fA / (16 * TP)     ton, TP 12 bits (0 traité comme 1)
  *   fN = fA / (16 * NP)     bruit, NP 5 bits (0 traité comme 1), LFSR 17 bits
@@ -47,7 +48,7 @@
 extern "C" {
 #endif
 
-#define AY_DEFAULT_FA   1773450.0   /* Hz, défaut acté 27/12/2026 (réarbitrage après MNS/S1) */
+#define AY_DEFAULT_FA   1750000.0   /* Hz, ACTÉ ADR-HORLOGE MNS 27/12/2026 (ce_psg = 112MHz/64, mesure S1) */
 #define AY_MIX_MAX      765         /* 3 * 255 */
 #define AY_NUM_REGS     16
 

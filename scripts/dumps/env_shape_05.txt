@@ -6,6 +6,6 @@ name env_shape_05
 desc Forme d'enveloppe 5 (R13=5) — CONT=0 ATT=1 (ALT/HOLD ignorés) : identique forme 4
 load 0x8000
 duration_ms 100
-fa 1773450
+fa 1750000
 fs 48000
 hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3F ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 10 ED 79 01 FD FF 3E 0B ED 79 01 FD BF 3E 00 ED 79 01 FD FF 3E 0C ED 79 01 FD BF 3E 01 ED 79 01 FD FF 3E 0D ED 79 01 FD BF 3E 05 ED 79 18 FE

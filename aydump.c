@@ -19,7 +19,7 @@
  *   load <addr>           adresse de chargement (0x4000-0xFFFF, défaut 0x8000)
  *   hex <octets...>       programme Z80 (octets hex, obligatoire)
  *   duration_ms <ms>      durée de capture (défaut 100)
- *   fa <hz>               horloge AY (défaut 1773450)
+ *   fa <hz>               horloge AY (défaut AY_DEFAULT_FA = 1750000, ADR-HORLOGE)
  *   fs <hz>               fréquence d'échantillonnage (défaut 48000)
  *   desc <texte>          description libre
  *

@@ -1,26 +1,33 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~15:05 (session Z1, clôturée).
+Dernière mise à jour : 27/12/2026 ~15:25 (session Z2, en cours).
 
 ## État vrai
 
 - **Z0 FAIT** (branche `z0`, poussée) : fork cloné, build M1 OK, ZEXALL
   67/67. Commit amont figé `1cb85ab`.
-- **Z1 FAIT** (branche `z1`, poussée au fil de l'eau, HEAD `0e9ad20` +
-  commit rapport) : AY-3-8912/YM2149 minimal sur $FFFD/$BFFD derrière
-  drapeau (`zx->ay`, défaut NULL = bit-identique), modèle `ay.c/ay.h`
-  (analogique = module du core verbatim ; fonctionnel = spec §6, formes
-  4-7 maintenues à 31), outil `aydump` (u16le + sidecar JSON SHA256),
-  **24 dumps de référence** dans `resultats/z1/dumps/` (16 formes, bruit,
-  5 tons, balayage, silence) pour T1-T3, **ay_test 145/145**, **analyse
-  423/423**, **ZEXALL 67/67 avec log SHA256 identique à Z0**, make test
-  complet vert, build from clean 0 warning.
-- **Finding transmis à MNS/S1** : formes 4-7 du YM2149.vhd du core
-  (maintien à 0 après wrap au lieu du niveau final 31) — non-conformité
-  du module attendue en S1, correctif C2 MSS transposable (patch isolé +
-  re-baseline MD5). Preuves : `resultats/z1/env_sim.py`,
-  `env_sim_sortie.txt`, dumps `env_shape_04..07` (tenus à 255 dans
-  l'oracle).
+- **Z1 FAIT** (branche `z1`, poussée) : AY minimal derrière drapeau,
+  24 dumps de référence, ay_test 145/145, analyse 423/423, ZEXALL 67/67
+  (log SHA256 identique à Z0). **Archives Z1 à fA = 1 773 450 Hz**
+  (historique branche `z1`).
+- **Z2 EN COURS** (branche `z2`, poussée) : NOTE-Z2 écrite
+  (`resultats/z2/NOTE-Z2.md`), arbitrages Q1-Q5 actés (s16le + scaling
+  <<20, CLIP par checkpoints double vs rails, UART idle $18/$19, pack
+  conventions registre, vecteurs (a)-(e)+reglog).
+- **ADR MNS/S1 appliqués (27/12/2026, via INBOX MNS)** :
+  - **ADR-HORLOGE** : fA oracle = **1 750 000 Hz** (acté) — appliqué
+    (`AY_DEFAULT_FA`), **24 dumps Z1 régénérés** dans
+    `resultats/z2/dumps-z1-regen/` (analyse 423/423, manifeste SHA256,
+    rejouabilité 24/24, ay_test 145/145) ;
+  - **ADR-NC2** : mode SPA à décodage index 8 bits (`index_mask` 0xFF) —
+    dans la conception Z2 ;
+  - **ADR-NC3 / NC-1 / NC-4** : aucune action oracle (déjà conformes ;
+    NC-4 : init FPGA déterministe à 0 = init oracle).
+  - Réponse déposée dans l'INBOX MNS avec **point d'attention fs
+    filtre** : cadence filtre oracle proposée = 1 pas TPT par tick AY
+    (1,75 MHz, coefficients à fs=fA, ADR-HORLOGE action 3), export
+    décimé à fs_export paramétrique (défaut 48 kHz) — en attente de
+    confirmation Jérôme.
 - Commit amont figé : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`
   (branche `main` locale inchangée).
 
@@ -50,8 +57,10 @@ triplet à la frontière d'échantillon (spec §4).
   (`z0`→`z1`→…). Push au fil de l'eau sur `fork`
   (fetch SSH `git@github.com:jsavidan/ZOTSynth.git`, pushurl HTTPS —
   clé SSH non enregistrée sur GitHub).
-- Horloge AY oracle : 1773450 Hz défaut documenté, constante unique
-  paramétrique ; réarbitrage après MNS/S1.
+- Horloge AY oracle : **1 750 000 Hz** (ACTÉ ADR-HORLOGE MNS 27/12/2026,
+  mesure S1 ce_psg = 112 MHz/64) — constante unique paramétrique
+  (`AY_DEFAULT_FA`) ; remplace le défaut Z0 1 773 450 Hz ; dumps Z1
+  régénérés (R10) dans `resultats/z2/dumps-z1-regen/`.
 - Z1 (27/12/2026) : deux autorités — analogique → module du core ;
   fonctionnel → spec §6 ; égalité bypass = critère de conformité, pas
   source de la norme. Export u16le mixeur + sidecar obligatoire = seule

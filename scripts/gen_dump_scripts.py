@@ -31,7 +31,7 @@ import os
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dumps")
 
-FA = 1773450
+FA = 1750000  # ADR-HORLOGE MNS acté 27/12/2026 (ce_psg = 112MHz/64)
 FS = 48000
 
 
