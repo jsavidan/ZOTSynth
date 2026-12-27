@@ -238,3 +238,29 @@ BP (`spa_res_sweep_bp` Z2) dans le premier lot ou ensuite.
 - **Thread clos (2 échanges)** — aucune suite INBOX sans nouvelle
   autorisation Jérôme. Prochain événement attendu : les 3 exports FPGA
   RES sweep (LP/BP/HP) → comparaison `compare_filt_s2.py` sur chacun.
+
+## 11. Post-scriptum — outil de comparaison BATCH du lot T5 (28/12 ~00:30)
+
+`scripts/z11/batch_compare_t5.py` (demande Jérôme « vas y ») : compare
+les **3 vecteurs du premier lot de rejouage T5 acté avec S2**
+(`spa_res_sweep_{lp,bp,hp}`, réponse S2 28/12 ~00:20 : LP+BP+HP
+d'emblée). Pour chaque vecteur : (1) vérification d'intégrité SHA256 de
+la référence filtrée oracle contre son sidecar (`filt_sha256`) ;
+(2) localisation de l'export FPGA (défaut
+`/Volumes/Fichiers 2/MNS/resultats/s2/export/spa_res_sweep_<mode>_filt.pcm`,
+repli `.pcm`, ou chemins explicites `--fpga-lp/--fpga-bp/--fpga-hp`) ;
+(3) comparaison grille R11 via `compare_filt_s2.py` importé (classes
+closes, seuils ≤2/≤0,5, AUTRE = alerte). Verdict global CONFORME
+seulement si 3/3 conformes ET intégrités OK ; exit 0/1/2.
+
+**Auto-tests discriminants pré-enregistrés** (avant toute donnée FPGA
+du lot) — `resultats/z11/batch_compare_t5_self_test.txt` :
+(a) exports = copies des références oracle → **3/3 CONFORME, 0 LSB,
+50401/50401 samples chacun, exit 0** ;
+(b) export LP perturbé +3 LSB sur 5040 samples dont la borne
+PHASE-DECIM est < 3 → **5040 AUTRE détectés, VERDICT ALERTE, exit 1**.
+VERDICT SELF-TEST : PASS. Run réel sans exports déposés : alertes
+propres par vecteur, exit 1, pas de plantage.
+
+Usage à réception des exports S2 :
+`python3 scripts/z11/batch_compare_t5.py --out resultats/z11/rejouage-t5/batch_compare_t5.txt`

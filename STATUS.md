@@ -278,6 +278,14 @@ validation réelle S2).
   à aligner avec l'oracle — classe PHASE-DECIM borne déjà ±1 tick AY par
   construction. Consigné NOTE-Z11 §10. **Prochain événement : les 3
   exports FPGA RES sweep → comparaison compare_filt_s2.py.**
+  **Outil batch prêt (28/12 ~00:30)** : `scripts/z11/batch_compare_t5.py`
+  — compare les 3 vecteurs `spa_res_sweep_{lp,bp,hp}` (intégrité SHA256
+  oracle vs sidecars + grille R11 par vecteur + verdict global, exit
+  0/1/2) ; auto-tests discriminants PASS
+  (`resultats/z11/batch_compare_t5_self_test.txt` : 3/3 conforme 0 LSB ;
+  perturbation +3 LSB → 5040 AUTRE, alerte). Consigné NOTE-Z11 §11.
+  Commande à réception des exports : `python3 scripts/z11/batch_compare_t5.py
+  --out resultats/z11/rejouage-t5/batch_compare_t5.txt`
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

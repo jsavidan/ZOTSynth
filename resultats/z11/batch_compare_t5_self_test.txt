@@ -1,0 +1,94 @@
+# batch_compare_t5 — comparaison lot T5 LP+BP+HP (spa_res_sweep_{lp,bp,hp})
+# grille R11 via scripts/z11/compare_filt_s2.py — seuils ≤2 LSB max / ≤0,5 RMS hors CLIP/PHASE-DECIM
+# SELF-TEST (a) : exports = références oracle (attendu 3/3 CONFORME 0 LSB)
+
+## Vecteur spa_res_sweep_lp
+# [lp] intégrité oracle OK (SHA256 f1db96e8d9c22955… = sidecar) — resultats/z11/dumps/spa_res_sweep_lp_filt.pcm
+# [lp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_lp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_lp (oracle spa_res_sweep_lp_filt.pcm vs spa_res_sweep_lp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 50401
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
+
+## Vecteur spa_res_sweep_bp
+# [bp] intégrité oracle OK (SHA256 e2ff2b33c9adbf79… = sidecar) — resultats/z2/dumps/spa_res_sweep_bp_filt.pcm
+# [bp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_bp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_bp (oracle spa_res_sweep_bp_filt.pcm vs spa_res_sweep_bp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 50401
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
+
+## Vecteur spa_res_sweep_hp
+# [hp] intégrité oracle OK (SHA256 9308e81e8bf696ce… = sidecar) — resultats/z11/dumps/spa_res_sweep_hp_filt.pcm
+# [hp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_hp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_hp (oracle spa_res_sweep_hp_filt.pcm vs spa_res_sweep_hp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 50401
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
+# SELF-TEST (a) : PASS (3/3 conformes)
+# SELF-TEST (b) : 5040 samples perturbés +3 LSB (borne PHASE-DECIM < 3 sur ces samples)
+
+# SELF-TEST (b) : export LP perturbé +3 LSB sur des samples à borne PHASE-DECIM < 3 (attendu ALERTE AUTRE)
+
+## Vecteur spa_res_sweep_lp
+# [lp] intégrité oracle OK (SHA256 f1db96e8d9c22955… = sidecar) — resultats/z11/dumps/spa_res_sweep_lp_filt.pcm
+# [lp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_lp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_lp (oracle spa_res_sweep_lp_filt.pcm vs spa_res_sweep_lp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 45361
+classes PHASE-DECIM: 0
+classes AUTRE      : 5040
+métriques hors CLIP/PHASE-DECIM : max abs = 3 LSB (seuil ≤ 2) ; RMS = 0.9487 LSB (seuil ≤ 0.5)
+ALERTE : 5040 écart(s) AUTRE (hors liste close)
+  sample 1: oracle=0 fpga=3 d=+3
+  sample 5: oracle=236 fpga=239 d=+3
+  sample 6: oracle=241 fpga=244 d=+3
+  sample 7: oracle=245 fpga=248 d=+3
+  sample 8: oracle=248 fpga=251 d=+3
+  sample 9: oracle=250 fpga=253 d=+3
+  sample 10: oracle=251 fpga=254 d=+3
+  sample 11: oracle=245 fpga=248 d=+3
+  sample 12: oracle=218 fpga=221 d=+3
+  sample 13: oracle=183 fpga=186 d=+3
+ALERTE : tolérance R11 dépassée hors classes qualifiées
+VERDICT : ALERTE
+
+## Vecteur spa_res_sweep_bp
+# [bp] intégrité oracle OK (SHA256 e2ff2b33c9adbf79… = sidecar) — resultats/z2/dumps/spa_res_sweep_bp_filt.pcm
+# [bp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_bp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_bp (oracle spa_res_sweep_bp_filt.pcm vs spa_res_sweep_bp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 50401
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
+
+## Vecteur spa_res_sweep_hp
+# [hp] intégrité oracle OK (SHA256 9308e81e8bf696ce… = sidecar) — resultats/z11/dumps/spa_res_sweep_hp_filt.pcm
+# [hp] export FPGA : /var/folders/6z/tc19h90j6cx4zxqr1ncwskp40000gn/T/z11_batch_selftest_1tw6sy4s/spa_res_sweep_hp_filt.pcm
+# Comparaison filtrée S2 spa_res_sweep_hp (oracle spa_res_sweep_hp_filt.pcm vs spa_res_sweep_hp_filt.pcm)
+# samples oracle=50401 fpga=50401 comparés=50401
+classes CLIP       : 0
+classes ARRONDI    : 50401
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
+# SELF-TEST (b) : PASS (alerte détectée)
+
+# VERDICT SELF-TEST : PASS

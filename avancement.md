@@ -895,3 +895,13 @@ arriveront alors. Point de phase signalé par S2 : capture `psg_left`
 l'oracle — notre classe PHASE-DECIM borne déjà ±1 tick AY (0,02743
 échantillon) par construction, à vérifier sur exports réels. Consigné
 NOTE-Z11 §10. En attente : 3 exports FPGA RES sweep → comparaison.
+
+**Post-scriptum Z11 quinquies (28/12/2026 ~00:30)** : outil de
+comparaison **batch** du lot T5 `scripts/z11/batch_compare_t5.py`
+(demande Jérôme) — 3 vecteurs `spa_res_sweep_{lp,bp,hp}`, intégrité
+SHA256 des références oracle contre sidecars, comparaison grille R11
+par vecteur, verdict global + codes de sortie. Auto-tests
+discriminants pré-enregistrés PASS (a: 3/3 conforme 0 LSB ; b:
+perturbation +3 LSB → 5040 AUTRE, alerte exit 1) — preuve
+`resultats/z11/batch_compare_t5_self_test.txt`. Prêt à l'emploi dès
+réception des 3 exports FPGA S2. Consigné NOTE-Z11 §11.
