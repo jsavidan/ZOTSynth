@@ -113,11 +113,28 @@ static void on_tx_dump(void *ctx, uint8_t byte, double t_debut, double t_fin) {
     t->tx_count++;
 }
 
+/* Trace de stimulus bus (T1-T3, demande MNS/S1b INBOX 2026-12-27) :
+ * chaque accès AY (latch $FFFD / écriture $BFFD / lecture $FFFD) avec le
+ * temps du modèle oracle ay->t. CSV : t_s,op,reg,val — op L/W/R ; pour
+ * L la colonne val est vide (l'index est dans reg). */
+static FILE *g_stim = NULL;
+static uint64_t g_stim_count = 0;
+static void on_bus_stim(void *ctx, double t_s, char op, uint8_t reg,
+                        uint8_t val) {
+    (void)ctx;
+    if (!g_stim) return;
+    if (op == 'L')
+        fprintf(g_stim, "%.9f,L,%02X,\n", t_s, reg);
+    else
+        fprintf(g_stim, "%.9f,%c,%02X,%02X\n", t_s, op, reg, val);
+    g_stim_count++;
+}
+
 static int parse_script(const char *path, char *name, size_t namesz,
                         uint32_t *load_addr, uint8_t *hex, size_t *hexlen,
                         double *duration_ms, double *fa, double *fs,
                         char *desc, size_t descsz, int *spa,
-                        UartCfg *uart) {
+                        UartCfg *uart, int *stim) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
     /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
@@ -128,6 +145,7 @@ static int parse_script(const char *path, char *name, size_t namesz,
     name[0] = '\0'; desc[0] = '\0';
     memset(uart, 0, sizeof(*uart));
     uart->rxgap_us = 320.0;   /* cadence MIDI réelle 31250 bauds */
+    *stim = 0;
     while (fgets(line, sizeof(line), f)) {
         size_t linelen = strlen(line);
         if (linelen == sizeof(line) - 1 && line[linelen - 1] != '\n') {
@@ -185,6 +203,8 @@ static int parse_script(const char *path, char *name, size_t namesz,
         } else if (strcmp(key, "rxgap_us") == 0) {
             uart->rxgap_us = strtod(val, NULL);
             uart->present = 1;
+        } else if (strcmp(key, "stim") == 0) {
+            *stim = atoi(val) ? 1 : 0;
         }
     }
     fclose(f);
@@ -223,12 +243,14 @@ int main(int argc, char **argv) {
     char name[MAX_NAME], desc[MAX_DESC];
     uint32_t load_addr; uint8_t hex[MAX_HEX]; size_t hexlen;
     double duration_ms, fa, fs;
-    int spa = 0;
+    int spa = 0, stim = 0;
     UartCfg uart;
     if (parse_script(script_path, name, sizeof(name), &load_addr, hex, &hexlen,
                      &duration_ms, &fa, &fs, desc, sizeof(desc), &spa,
-                     &uart) != 0)
+                     &uart, &stim) != 0)
         return 1;
+    if (getenv("ZOTSYNTH_STIM") && atoi(getenv("ZOTSYNTH_STIM")))
+        stim = 1;   /* forçage environnement (replays traces T1-T3) */
     if (uart.present && !spa) {
         fprintf(stderr, "aydump: clés UART (rxfile/txfile/...) requièrent spa 1\n");
         return 1;
@@ -295,6 +317,18 @@ int main(int argc, char **argv) {
                        uart.rxgap_us / 1e6, on_tx_dump, &txctx);
     }
 
+    /* Trace de stimulus bus (T1-T3) : active dans les deux modes
+     * (SPA et non-SPA) — observateur pur, ne modifie pas le modèle. */
+    char stim_path[1024] = "";
+    if (stim) {
+        snprintf(stim_path, sizeof(stim_path), "%s/%s.stim.csv", outdir, name);
+        g_stim = fopen(stim_path, "w");
+        if (!g_stim) { fprintf(stderr, "aydump: cannot write %s\n", stim_path); return 1; }
+        fprintf(g_stim, "t_s,op,reg,val\n");
+        ay->on_bus = on_bus_stim;
+        g_stim_count = 0;
+    }
+
     /* Charge le programme Z80 en RAM et place PC/SP. Le programme commence
      * par DI (interruptions masquées : z80_interrupt les ignore si iff1=0). */
     memcpy(&zx.memory[load_addr - 0x4000], hex, hexlen);
@@ -354,6 +388,7 @@ int main(int argc, char **argv) {
 
     if (txctx.txfile) fclose(txctx.txfile);
     if (txctx.txlog) fclose(txctx.txlog);
+    if (g_stim) { fclose(g_stim); g_stim = NULL; }
 
     char pcm_sha[65], script_sha[65], reglog_sha[65] = "";
     sha256_file(pcm_path, pcm_sha);
@@ -400,6 +435,15 @@ int main(int argc, char **argv) {
         fprintf(f, "  \"clip_final\": %d,\n", ay->clip);
     } else {
         fprintf(f, "  \"spa\": false,\n");
+    }
+    if (stim) {
+        char stim_sha[65] = "";
+        sha256_file(stim_path, stim_sha);
+        fprintf(f, "  \"stim_file\": \"%s.stim.csv\",\n", name);
+        fprintf(f, "  \"stim_sha256\": \"%s\",\n", stim_sha);
+        fprintf(f, "  \"stim_accesses\": %llu,\n",
+                (unsigned long long)g_stim_count);
+        fprintf(f, "  \"stim_format\": \"CSV t_s,op,reg,val ; op L=latch $FFFD (val vide), W=ecriture $BFFD, R=lecture $FFFD ; t_s = ay->t (secondes, origine reset, quantifie derniere synchro instruction)\",\n");
     }
     if (uart.present) {
         char rx_sha[65] = "", tx_sha[65] = "", txlog_sha[65] = "";

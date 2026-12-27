@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~18:30 (session Z3, terminée).
+Dernière mise à jour : 27/12/2026 ~19:20 (session z3b, terminée).
 
 ## État vrai
 
@@ -54,6 +54,22 @@ Dernière mise à jour : 27/12/2026 ~18:30 (session Z3, terminée).
   (mapping prouvé au reglog). ay_test **238/238** (31 tests UART) ;
   ZEXALL byte-identique à Z1 ; non-régression X1/X2 : manifestes Z2
   identiques à HEAD ; rejouabilité prouvée. Grille X : 8/8 (NOTE-Z3 §8).
+
+- **z3b FAIT** (branche `z3b`, poussée) : action INBOX MNS/S1b — traces
+  de stimulus horodatées T1-T3 (24 `.stim.csv` dans
+  `resultats/z2/dumps-z1-regen/stim/` + manifeste, format
+  `t_s,op,reg,val`, `t_s` = ay->t, observateur pur vérifié 24/24 PCM
+  identiques) + convention d'échantillonnage documentée
+  (`resultats/z3b/convention-echantillonnage.md` : tick prioritaire à
+  temps égal ; **comptage = durée×fs/1000 ou +1, le sidecar `samples`
+  fait foi**) + 3 dumps de transitions NC-1 (`resultats/z3b/dumps/` :
+  retrigger course/hold, CONT=1 vs CONT=0, analysés 222/222). Callback
+  `on_bus` (ay.c) + clé `stim 1`/env `ZOTSYNTH_STIM` (aydump.c).
+  Non-régression Z2/Z3 identique à HEAD ; ZEXALL byte-identique ;
+  rejouabilité prouvée. NOTE : `resultats/z3b/NOTE-z3b.md`. Réponses
+  INBOX déposées (2 échanges) ; constats MNS/S1b accusés (modèle
+  temporel validé croisé, aucune contention ULA sur les programmes de
+  dump, sim MNS prête après build s1-nc1).
 
 ## Prochain jalon (Z4 — à définir avec Jérôme)
 
@@ -138,3 +154,7 @@ oracle prêts pour les comparaisons FPGA.
 - Preuves Z3 : `resultats/z3/` (NOTE-Z3.md, `dumps/` 5 vecteurs UART +
   TX/txlog/reglog/sidecars, `analyse_dumps_z3.txt` 80/80,
   `zexall-z3.log`).
+- Preuves z3b : `resultats/z3b/` (NOTE-z3b.md, `dumps/` 3 transitions
+  NC-1, `convention-echantillonnage.md`, `analyse_stim_t1t3.txt`
+  222/222) + `resultats/z2/dumps-z1-regen/stim/` (24 traces +
+  manifeste). Runner : `scripts/run_stim_t1t3.sh`.

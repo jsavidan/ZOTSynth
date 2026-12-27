@@ -1,0 +1,3 @@
+---
+Total: 222 contrôles, 0 échecs
+rc=0

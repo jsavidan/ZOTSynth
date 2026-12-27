@@ -301,20 +301,26 @@ void ay_set_sample_rate(AY *ay, double fs, AYSampleFn fn, void *ctx) {
 
 void ay_latch(AY *ay, uint8_t val) {
     ay->latch = val;
+    if (ay->on_bus)
+        ay->on_bus(ay->on_bus_ctx, ay->t, 'L', val, 0);
 }
 
 void ay_write(AY *ay, uint8_t val) {
     if (ay->spa_enabled && ay->latch >= 0x10) {
         spa_write(ay, ay->latch, val);   /* registres étendus / hors carte */
+        if (ay->on_bus)
+            ay->on_bus(ay->on_bus_ctx, ay->t, 'W', ay->latch, val);
         return;
     }
     uint8_t idx = ay->latch & ay->index_mask;
     ay->regs[idx] = val;
     if (idx == 13)
         ay_env_restart(ay);  /* env_reset VHDL, appliqué immédiatement (a) */
+    if (ay->on_bus)
+        ay->on_bus(ay->on_bus_ctx, ay->t, 'W', ay->latch, val);
 }
 
-uint8_t ay_read(AY *ay) {
+static uint8_t ay_read_inner(AY *ay) {
     if (ay->spa_enabled && ay->latch >= 0x10)
         return spa_read(ay, ay->latch);  /* registres étendus / hors carte */
     uint8_t idx = ay->latch & ay->index_mask;
@@ -345,6 +351,13 @@ uint8_t ay_read(AY *ay) {
         return ay->regs[15];
     }
     return 0;
+}
+
+uint8_t ay_read(AY *ay) {
+    uint8_t v = ay_read_inner(ay);
+    if (ay->on_bus)
+        ay->on_bus(ay->on_bus_ctx, ay->t, 'R', ay->latch, v);
+    return v;
 }
 
 /* Un tick ENA = un front clk_sys avec ENA=1 du VHDL. Tous les processus

@@ -1,0 +1,50 @@
+# env_retrigger_hold — NC-1 — forme 4 retriggée APRÈS stabilisation (maintien à 31, retrigger à ~50 ms) : nouvelle course puis maintien à 31
+# Généré par scripts/gen_dump_scripts_t1t3.py (ZOTSynth z3b).
+# Source : scripts/z3b/env_retrigger_hold.asm assemblée par scripts/z80asm.py.
+# Vecteur baseline AY (non-SPA, chemin bypass T1-T3) + trace de stimulus.
+# Listing :
+#   8000  F3                   di
+#   8001  31 00 F0             ld sp, 0xF000
+#   8004  3E 07                ld a, 7
+#   8006  1E 3F                ld e, 0x3F
+#   8008  CD 3C 80             call wr_reg
+#   800B  3E 08                ld a, 8
+#   800D  1E 10                ld e, 0x10
+#   800F  CD 3C 80             call wr_reg
+#   8012  3E 0B                ld a, 11
+#   8014  1E 00                ld e, 0
+#   8016  CD 3C 80             call wr_reg
+#   8019  3E 0C                ld a, 12
+#   801B  1E 01                ld e, 1
+#   801D  CD 3C 80             call wr_reg
+#   8020  3E 0D                ld a, 13
+#   8022  1E 04                ld e, 4
+#   8024  CD 3C 80             call wr_reg
+#   8027  01 4B 1A             ld bc, 6731             ; ~50 ms (course finie, maintien à 31)
+#   802A  CD 48 80             call delay
+#   802D  3E 0D                ld a, 13                ; retrigger APRÈS stabilisation
+#   802F  1E 04                ld e, 4
+#   8031  CD 3C 80             call wr_reg
+#   8034  01 8D 1F             ld bc, 8077             ; ~60 ms
+#   8037  CD 48 80             call delay
+#   803A  18 FE                jr $
+#   803C  01 FD FF             wr_reg: ld bc, 0xFFFD
+#   803F  ED 79                out (c), a
+#   8041  01 FD BF             ld bc, 0xBFFD
+#   8044  7B                   ld a, e
+#   8045  ED 79                out (c), a
+#   8047  C9                   ret
+#   8048  0B                   delay:  dec bc
+#   8049  78                   ld a, b
+#   804A  B1                   or c
+#   804B  20 FB                jr nz, delay
+#   804D  C9                   ret
+# Attendu : montée puis plateau 255, chute à ~0 au retrigger (~50 ms), nouvelle montée, plateau 255.
+name env_retrigger_hold
+desc NC-1 — forme 4 retriggée APRÈS stabilisation (maintien à 31, retrigger à ~50 ms) : nouvelle course puis maintien à 31
+load 0x8000
+duration_ms 130
+fa 1750000
+fs 48000
+stim 1
+hex F3 31 00 F0 3E 07 1E 3F CD 3C 80 3E 08 1E 10 CD 3C 80 3E 0B 1E 00 CD 3C 80 3E 0C 1E 01 CD 3C 80 3E 0D 1E 04 CD 3C 80 01 4B 1A CD 48 80 3E 0D 1E 04 CD 3C 80 01 8D 1F CD 48 80 18 FE 01 FD FF ED 79 01 FD BF 7B ED 79 C9 0B 78 B1 20 FB C9

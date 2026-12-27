@@ -82,6 +82,17 @@ typedef void (*AYRegLogFn)(void *ctx, uint64_t sample_idx, int is_write,
  * secondes sur l'axe ay->t (origine = reset). */
 typedef void (*AYTxFn)(void *ctx, uint8_t byte, double t_debut, double t_fin);
 
+/* Callback bus AY (trace de stimulus T1-T3, demande MNS/S1b INBOX
+ * 2026-12-27-demande-stimulus-t1-t3) : chaque accès bus dans l'ordre
+ * temporel. op : 'L' = latch d'index (écriture $FFFD, reg = index),
+ * 'W' = écriture donnée ($BFFD, reg = latch courant, val = donnée),
+ * 'R' = lecture ($FFFD, reg = latch courant, val = valeur lue).
+ * t_s = ay->t au moment de l'accès (secondes, origine = reset) — temps
+ * du modèle oracle, quantifié à la dernière synchro instruction Z80
+ * (≤ ~1 instruction, documenté NOTE z3b). */
+typedef void (*AYBusFn)(void *ctx, double t_s, char op, uint8_t reg,
+                        uint8_t val);
+
 typedef struct AY {
     /* --- configuration --- */
     double fa;              /* horloge AY (rôle de ce_psg), Hz */
@@ -92,6 +103,8 @@ typedef struct AY {
     void *on_sample_filt_ctx;
     AYRegLogFn on_reg;      /* callback reglog registres étendus (SPA) */
     void *on_reg_ctx;
+    AYBusFn on_bus;         /* callback trace de stimulus bus (T1-T3) */
+    void *on_bus_ctx;
     uint8_t index_mask;     /* 0x0F hors SPA (VHDL addr(3:0)) ; 0xFF en SPA (ADR-NC2) */
     uint8_t ioa_in, iob_in; /* ports E/S (R14/R15), défaut 0 */
     int io_out_read_in;     /* défaut 1 (generic IO_OUT_READ_IN du VHDL) */

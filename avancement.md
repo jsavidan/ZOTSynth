@@ -309,3 +309,51 @@ FPGA.
 **Prochain jalon** : Z4 à définir avec Jérôme (candidats : T10 mux quand
 le drapeau sera acté S3, passe turbo 56 MHz des vecteurs spec §6ter,
 ou consolidation pilote instrument).
+
+## Session z3b — 27/12/2026 (branche `z3b`) — action INBOX MNS/S1b
+
+**Objet** : réponse à la demande MNS/S1b (INBOX
+`2026-12-27-demande-stimulus-t1-t3.md`, arbitrage Jérôme option A) —
+traces de stimulus horodatées T1-T3 + convention d'échantillonnage
+documentée + 3 dumps de transitions NC-1. NOTE :
+`resultats/z3b/NOTE-z3b.md`.
+
+**Livrables** :
+1. **24 traces `.stim.csv`** dans `resultats/z2/dumps-z1-regen/stim/` +
+   `SHA256SUMS.txt`. Format CSV `t_s,op,reg,val` (en-tête inclus) :
+   `t_s` = `ay->t` (secondes, 9 décimales, origine reset) ; op `L`
+   (latch $FFFD, val vide) / `W` ($BFFD) / `R` (lecture $FFFD). Nouveau
+   callback `on_bus` (ay.c) + clé `stim 1` / env `ZOTSYNTH_STIM`
+   (aydump.c), actifs dans les deux modes. **Observateur pur** : chaque
+   replay vérifie le PCM SHA256-identique à la référence commitée
+   (24/24, contrôle intégré à `scripts/run_stim_t1t3.sh`).
+2. **Convention d'échantillonnage documentée** :
+   `resultats/z3b/convention-echantillonnage.md` — tick prioritaire à
+   temps égal (échantillon = état après tous les ticks ≤ t_n, formulation
+   NOTE-R11 §4.3 confirmée) ; **comptage** : durée×fs/1000 **ou +1**
+   selon les dumps (dérive fp de `next_sample_time`) — **le champ
+   `samples` du sidecar fait foi** (ex. tone_tp0253 100 ms → 4800,
+   env_shape_* → 4801).
+3. **3 dumps de transitions NC-1** dans `resultats/z3b/dumps/`
+   (u16le + sidecar + stim + manifeste) : `env_retrigger_course`
+   (chute 44→0 à 24,0 ms pendant la course, maintien 255),
+   `env_retrigger_hold` (plateau 255, chute 255→0 à ~50 ms, maintien
+   255), `env_cont1_vs_cont0` (phase 1 forme 12 : ≥ 2 wraps ; phase 2
+   forme 4 : une montée puis plateau 255 sans wrap — phases
+   séquentielles car générateur d'enveloppe unique/partagé).
+   Programmes `scripts/z3b/*.asm` assemblés par `scripts/z80asm.py`.
+
+**Vérifications (grille S1-S10, NOTE-z3b §4)** : analyse
+**222/222** (`resultats/z3b/analyse_stim_t1t3.txt`) ; make test vert
+(158/158, 58, 78/78, 238/238, 100/100 asm) ; ZEXALL byte-identique à Z1
+(`8a3ef15f…a46d`) ; non-régression : manifestes Z2 (8+24) et Z3 (5)
+**identiques à HEAD** ; rejouabilité des traces prouvée (manifestes
+stables en double exécution) ; build clean 0 warning.
+
+**Échanges INBOX** : réponse déposée (1er échange) avec formats,
+convention et mesure du comptage ; 2e échange : accusé de réception des
+constats MNS/S1b (validation croisée du modèle temporel — 1er latch
+env_shape_04 = 6,000 µs = 21 T-states ; constat « aucune contention ULA
+encourue par les programmes de dump » ; chaîne de sim MNS prête,
+lancement après le build hardware s1-nc1) + clôture de session consignée
+(NOTE + avancement + STATUS + présents SHA256).
