@@ -128,3 +128,13 @@ script `scripts/z12/verify_z12.py`) :
 existant est `ay->sample_count` (échantillons 48 kHz émis), **pas** le
 tick AY 1,75 MHz (facteur 875/24 ≈ 36,458) — les ticks d'effet exacts
 sont dans `spa_writes[].tick_effect` des sidecars xin.
+
+## 4. Réponse INBOX déposée (dérogation Jérôme 1 h)
+
+Thread S2 `2026-12-27-demande-stimulus-t5-xin-par-tick.md` — réponse
+remplie (échange 2/2, thread clos après) : format u16le choisi, chemins
+branche `z12` + SHA256, **correction reglog** (1ʳᵉ colonne =
+sample_count 48 kHz, pas tick AY), conventions de phase exactes
+(capture xin[k] = entrée du pas k ; effet écriture = tick_count fourni
+dans spa_writes), décimation + les 5 écarts frontière expliqués,
+point de phase datapath (+1 tick) rappelé, non-régression prouvée.
