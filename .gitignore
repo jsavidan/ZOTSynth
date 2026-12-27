@@ -11,3 +11,5 @@ cpmcon
 cpm_debug
 ay_test
 aydump
+__pycache__/
+*.pyc
