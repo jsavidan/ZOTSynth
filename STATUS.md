@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~21:15 (session Z9, terminée).
+Dernière mise à jour : 27/12/2026 ~22:15 (session Z10, terminée).
 
 ## État vrai
 
@@ -196,6 +196,29 @@ Dernière mise à jour : 27/12/2026 ~21:15 (session Z9, terminée).
   l'attribution « gigue flottante » + note « réouverture oracle temps
   entier sur déclencheur S2 » — supersédés par la réponse Z9 ;
   nettoyage éventuel côté MNS.
+
+- **Z10 FAIT** (branche `z10`, poussée) : support diagnostic S1b —
+  recroisement **pleine campagne v1 (27/27)** avec l'outil Z7. Résultats :
+  **0 PLATEAU** (critère Z7 tenu), 281 LAG1, 16 H6B, **3 AUTRE initiaux
+  → alerte de première importance soumise à arbitrage** (pas de
+  reclassification unilatérale). Preuve NC-1 confirmée sur la campagne
+  complète (queues identiques, final 255=255=DAC[31] sur les 3 vecteurs
+  de transition) ; sim-v2 (3 vecteurs) **byte-identiques à v1**
+  (confirmation indépendante « banc v2 sans effet »). Diagnostic des
+  3 AUTRE : signature identique (sample 3 démarrage, oracle=26,
+  banc=31) sur les 3 vecteurs de transition NC-1 ; stims z3b à
+  écriture tardive → free-run de power-up attrapé à un autre stade ;
+  convergence dès l'idx 4 ; classe offset de phase power-up (Z9) ;
+  artefact du test strict du classifieur ; S1b les classait déjà
+  ECART/transition (CONFORME 27/27). **Arbitrage Jérôme acté : classe
+  « démarrage » acceptée** ; classifieur Z7 corrigé (classe DEMARRAGE,
+  fenêtre i ≤ 8, après PLATEAU/LAG1/H6B) ; re-run : **0 PLATEAU,
+  281 LAG1, 16 H6B, 3 DEMARRAGE, 0 AUTRE → PAS DE CONTRADICTION**.
+  Note INBOX déposée à S1b (`2026-12-27-info-zotsynth-z10-recroisement-27.md`)
+  avec suggestion d'étendre la liste close documentée (CONVENTIONS.md
+  §7). Non-régression : make test vert, ZEXALL byte-identique, zéro
+  changement cœur C. Preuves : `resultats/z10/` (NOTE-Z10.md,
+  rapport_comparaison_sim.txt).
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

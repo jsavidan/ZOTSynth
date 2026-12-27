@@ -10,17 +10,20 @@ Usage :
 - pour chaque vecteur, cherche la référence oracle dans
   resultats/z2/dumps-z1-regen/ puis resultats/z3b/dumps/ ;
 - compare échantillon par échantillon (u16le, mixeur 0..765) ;
-- classifie CHAQUE écart (conventions MNS CONVENTIONS.md + z3b) :
+- classifie CHAQUE écart (conventions MNS CONVENTIONS.md §7 + z3b +
+  arbitrage Jérôme 27/12 Z10) :
     PLATEAU  : voisinage oracle constant → vrai défaut potentiel
                (contradiction fonctionnelle) ;
     LAG1     : banc[i] == oracle[i-1] à une transition oracle →
-               lag d'un échantillon (convention d'échantillonnage à
-               temps égal : oracle tick-prioritaire z3b vs banc
-               capture-après-front, CONVENTIONS.md §2) ;
+               offset de phase constant 4 ticks (cause corrigée Z9) ;
     H6B      : banc[i] strictement entre oracle[i-1] et oracle[i] →
-               état « entre deux » du mixeur 4 phases (skew H6b,
-               CONVENTIONS.md §3) ;
-    AUTRE    : tout autre cas → à diagnostiquer.
+               skew de démarrage documenté (signature T1-T3) ;
+    DEMARRAGE: écart dans la fenêtre de démarrage (i <= 8, transitoire
+               de power-up pré-configuration) ne correspondant ni à
+               LAG1 ni à H6B → classe power-up arbitraire des deux
+               côtés (Z9), acceptée par arbitrage Jérôme 27/12 (Z10) ;
+    AUTRE    : tout autre cas → alerte de première importance
+               (re-règle de campagne, liste close).
 - vérifie les métadonnées du sidecar sim (.json) : samples, fs,
   format, chaîne generator ;
 - verdict de contradiction explicite : tout écart PLATEAU ou AUTRE
@@ -47,6 +50,12 @@ REF_DIRS = [
 ]
 OUT_DEFAULT = os.path.join(ROOT, "resultats", "z7", "rapport_comparaison_sim.txt")
 FS = 48000.0
+# Fenêtre de démarrage (transitoire de power-up pré-configuration) :
+# 8 échantillons = 187 µs, couvre le transitoire observé sur les deux
+# familles de stims (T1-T3 : config dès 6 µs ; z3b : 1re écriture
+# 15,7 µs, config complète ~125 µs). Arbitrage Jérôme 27/12 (Z10) :
+# classe DEMARRAGE acceptée (power-up arbitraire des deux côtés, Z9).
+STARTUP_MAX_IDX = 8
 
 
 def read_u16le(path):
@@ -66,7 +75,11 @@ def find_ref(name):
 
 
 def classify(oracle, banc, i):
-    """Classifie l'écart au sample i. Ordre : PLATEAU > LAG1 > H6B > AUTRE."""
+    """Classifie l'écart au sample i.
+    Ordre : PLATEAU > LAG1 > H6B > DEMARRAGE (fenêtre power-up) > AUTRE.
+    LAG1/H6B sont testés AVANT DEMARRAGE pour préserver les classes
+    historiques (signature T1-T3) ; DEMARRAGE ne capture que le
+    transitoire de power-up non couvert (signature z3b, arbitrage Z10)."""
     n = len(oracle)
     lo, hi = max(0, i - 8), min(n, i + 9)
     window = oracle[lo:hi]
@@ -78,6 +91,8 @@ def classify(oracle, banc, i):
         return "LAG1"
     if prev is not None and min(prev, cur) < banc[i] < max(prev, cur):
         return "H6B"
+    if i <= STARTUP_MAX_IDX:
+        return "DEMARRAGE"
     return "AUTRE"
 
 
@@ -114,7 +129,7 @@ def main():
     emit(f"Vecteurs sim disponibles : {len(sims)}")
     emit("")
 
-    tot = {"PLATEAU": 0, "LAG1": 0, "H6B": 0, "AUTRE": 0}
+    tot = {"PLATEAU": 0, "LAG1": 0, "H6B": 0, "DEMARRAGE": 0, "AUTRE": 0}
     n_ok = n_noref = n_count = 0
     contradiction = False
 
@@ -146,7 +161,7 @@ def main():
             emit(f"    !! COMPTES DIFFÉRENTS ({len(a)} vs {len(b)})")
             contradiction = True
         n = min(len(a), len(b))
-        counts = {"PLATEAU": 0, "LAG1": 0, "H6B": 0, "AUTRE": 0}
+        counts = {"PLATEAU": 0, "LAG1": 0, "H6B": 0, "DEMARRAGE": 0, "AUTRE": 0}
         details = []
         for i in range(n):
             if a[i] != b[i]:
@@ -158,7 +173,7 @@ def main():
         if len(a) == len(b) and not details:
             n_ok += 1
             emit("    IDENTIQUE bit à bit ✅")
-        for cls in ("PLATEAU", "LAG1", "H6B", "AUTRE"):
+        for cls in ("PLATEAU", "LAG1", "H6B", "DEMARRAGE", "AUTRE"):
             if counts[cls]:
                 emit(f"    écarts {cls} : {counts[cls]}")
         for i, cls, va, vb, vprev in details:
@@ -174,7 +189,7 @@ def main():
     emit(f"vecteurs comparés : {len(sims) - n_noref} "
          f"(sans référence : {n_noref}, identiques bit à bit : {n_ok}, "
          f"comptes différents : {n_count})")
-    for cls in ("PLATEAU", "LAG1", "H6B", "AUTRE"):
+    for cls in ("PLATEAU", "LAG1", "H6B", "DEMARRAGE", "AUTRE"):
         emit(f"écarts {cls:8s} : {tot[cls]}")
     emit("")
     if contradiction:
@@ -184,9 +199,11 @@ def main():
              "non remplie).")
     else:
         emit("VERDICT : PAS DE CONTRADICTION — 0 écart de plateau, 0 écart "
-             "AUTRE ; tous les écarts sont LAG1 (convention "
-             "d'échantillonnage à temps égal) ou H6B (skew mixeur 4 phases "
-             "documenté), plateaux stricts identiques.")
+             "AUTRE ; tous les écarts sont dans les classes autorisées "
+             "(liste close CONVENTIONS.md §7 + classe DEMARRAGE actée "
+             "Jérôme 27/12 Z10) : LAG1 (offset de phase 4 ticks, Z9), "
+             "H6B (skew démarrage documenté), DEMARRAGE (transitoire "
+             "power-up arbitraire des deux côtés, Z9).")
     emit("")
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

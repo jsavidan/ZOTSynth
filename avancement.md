@@ -734,3 +734,47 @@ Cause corrigée propagée en spec §6ter + CONVENTIONS.md §7. Test −256
 cycles non suivi (arbitrage « aucun changement de code » ; premier geste
 si la piste alignement de phase s'ouvre un jour). **Point clos côté
 MNS.** Consigné NOTE-Z9 §6.
+
+---
+
+# Session Z10 — Support diagnostic S1b : recroisement pleine campagne v1 (27/27) + arbitrage classe démarrage (27/12/2026)
+
+**Contexte** : campagne S1b v1 terminée 27/27, verdict CONFORME, cause
+LAG1 corrigée (Z9, commits MNS `60d00ae`/`afc1e12`). NOTE préalable
+R1 : `resultats/z10/NOTE-Z10.md` (grille D1-D7 pré-enregistrée).
+
+**Mesuré/vérifié** (outil Z7, lecture seule MNS) :
+
+- **D1** : 27/27 vecteurs comparés, comptes identiques, silence
+  bit-identique ;
+- **D2** : 0 PLATEAU (critère Z7 tenu) ; 281 LAG1 ; 16 H6B ; **3 AUTRE
+  → alerte de première importance** (re-règle actée), soumis à
+  arbitrage sans reclassification unilatérale ;
+- **D3** : LAG1 tous aux transitions oracle ; modèle δ=4 ticks (Z9) ;
+- **D4** : sim-v2 (3 vecteurs partiels) **byte-identiques à v1** —
+  confirmation indépendante « banc v2 sans effet » ;
+- **D5** : transitions NC-1 — queues identiques (3355/2435/2247
+  samples), final **255=255=DAC[31]** sur les 3 → preuve du patch
+  confirmée sur la campagne complète ;
+- **D6** : make test vert (158/58/78/238/113), ZEXALL byte-identique ;
+  aucun changement du cœur C.
+
+**Diagnostic des 3 AUTRE** (signature identique : sample 3 démarrage,
+oracle=26, banc=31, sur les 3 vecteurs de transition NC-1, première
+comparaison par l'outil) : même valeurs banc/oracle à l'idx 3 que le
+H6B accepté sur T1-T3 ; stims z3b à écriture tardive (15,7 µs vs 6 µs)
+→ free-run de power-up attrapé à un autre stade ; convergence dès
+l'idx 4 ; lecture physique = offset de phase de power-up (Z9) pendant
+la descente pré-config ; artefact du test strict du classifieur ;
+S1b les classait déjà ECART/transition (CONFORME 27/27).
+
+**Arbitrage Jérôme acté** : classe **démarrage acceptée** (power-up
+arbitraire Z9, pas une contradiction) ; list close étendue
+{H6B, LAG1, DEMARRAGE} ; **classifieur Z7 corrigé** (classe DEMARRAGE,
+fenêtre i ≤ 8, testée après PLATEAU/LAG1/H6B) ; re-run :
+**0 PLATEAU, 281 LAG1, 16 H6B, 3 DEMARRAGE, 0 AUTRE → PAS DE
+CONTRADICTION**. **Note INBOX déposée à S1b** (autorisée) avec
+suggestion d'étendre la liste close documentée (CONVENTIONS.md §7).
+
+**Preuves** : `resultats/z10/` (NOTE-Z10.md, rapport_comparaison_sim.txt),
+`scripts/z7/compare_sim_z7.py` (corrigé, branche `z10`).
