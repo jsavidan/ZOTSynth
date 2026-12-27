@@ -6,3 +6,6 @@ zxsdl
 roms
 misc/
 .DS_Store
+cpm_test
+cpmcon
+cpm_debug
