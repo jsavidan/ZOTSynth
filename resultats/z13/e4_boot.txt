@@ -1,0 +1,209 @@
+tap : 4 blocs, bloc CODE = 17468 octets à $8000
+TAP: 17541 bytes
+boot : copyright à l'écran après 86 frames
+--- écran : boot ---
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+| 1982 Sinclair Research Ltd    |
+--- écran : après frappe J + SYM-P ×2 ---
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|LOAD ""L                        |
+TAP: block 19 bytes (flag 0x00)
+TAP: block 25 bytes (flag 0xFF)
+TAP: block 19 bytes (flag 0x00)
+TAP: block 17470 bytes (flag 0xFF)
+... chargement : frame 1500
+--- écran : pendant chargement ---
+|                                |
+|Program: phantasie3             |
+|                                |
+|Bytes: phantasie3               |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+... chargement : frame 3000
+--- écran : pendant chargement ---
+|                                |
+|Program: phantasie3             |
+|                                |
+|Bytes: phantasie3               |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+... chargement : frame 4500
+--- écran : pendant chargement ---
+|                                |
+|Program: phantasie3             |
+|                                |
+|Bytes: phantasie3               |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+chargement terminé après 5323 frames (106.3 s machine)
+--- écran : fin de bande ---
+|                                |
+|Program: phantasie3             |
+|                                |
+|Bytes: phantasie3               |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+E4c : 16 divergences RAM/.tap dont 0 hors zone data player
+écritures bus AY regs 0-13 : 618 (total bus 618 → 734 en 50 frames)
+PC = $80A3 (player $8000-$8221)
+bascules : filtré(CUTOFF=$40)=1 brut(CUTOFF=$7F)=1, border 2 puis 7
+--- écran : final ---
+|                                |
+|Program: phantasie3             |
+|                                |
+|Bytes: phantasie3               |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+
+  E4a boot ROM (écran Sinclair)     : PASS
+  E4b frappe LOAD "" à l'écran     : PASS
+  E4c bloc CODE en RAM à $8000      : PASS
+  E4d player démarré (R $16=$89)   : PASS
+  E4e musique : écritures bus AY    : PASS
+  E4f PC dans le player              : PASS
+  E4g SPACE bascule le filtre        : PASS
+  E4h border rouge/blanc             : PASS
+VERDICT E4 : PASS
+
+reglog SPA (7 entrées) :
+  R $16 = $89
+  W $10 = $00
+  W $11 = $40
+  W $12 = $0A
+  W $10 = $00
+  W $11 = $7F
+  W $12 = $00

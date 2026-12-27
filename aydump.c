@@ -35,7 +35,7 @@
 #include <string.h>
 #include <time.h>
 
-#define MAX_HEX 8192
+#define MAX_HEX 65536   /* Z13 : player+mus Phantasie III (~18 Ko) */
 #define MAX_NAME 128
 #define MAX_DESC 512
 
@@ -502,7 +502,7 @@ int main(int argc, char **argv) {
         uint64_t target = start +
             (uint64_t)(duration_ms * zx.cpu_hz / 1000.0);
         uint64_t guard_limit =
-            (uint64_t)(200000000ULL * zx.cpu_hz / 3500000.0);
+            (uint64_t)(500000000ULL * zx.cpu_hz / 3500000.0); /* Z13 : tune 58 s */
         uint64_t guard = 0;
         for (;;) {
             zx_tick(&zx, 0);

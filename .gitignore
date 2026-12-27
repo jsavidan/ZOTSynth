@@ -13,3 +13,5 @@ ay_test
 aydump
 __pycache__/
 *.pyc
+test_boot_tap
+resultats/z13/work/

@@ -935,3 +935,42 @@ l'information inter-samples) + conventions de phase + format au choix oracle.
 **Preuves** : `resultats/z12/` (NOTE-Z12.md, verification_z12.txt,
 zexall-z12.log, dumps/), `scripts/z12/` (verify_z12.py, run_dumps_z12.sh).
 Commit code `a604490`. Réponse INBOX déposée sur le thread S2 (dérogation).
+
+# Session Z13 — Démo « Phantasie III » : player Z80 + image .tap bootable MiST (28/12/2026)
+
+**Demande Jérôme** : « coder un programme z80 bootable depuis l'OSD [du
+MiST] qui joue une musique, celle de Phantasie III » → arbitrages :
+source = SNDH dans Downloads ; chaîne audio = **les deux** (AY brut +
+filtre SPA activable par touche ESPACE) ; format = **image .tap**.
+
+**Livré** (branche `z13`, grille pré-enregistrée R1 dans NOTE-Z13 §2) :
+- Pipeline rejouable `tools/phantasie/` : capture de la trace YM du SNDH
+  sous **STonSynth** (lecture seule, wrapper PRG 68000 fait main,
+  2898/2898 frames, 26065 écritures) → encodage événements deltas
+  (16 922 octets, lossless prouvé) → player Z80 IM 2 assemblé maison
+  (546 octets) → image .tap (17 541 octets, autostart BASIC
+  `LOAD "" CODE:RANDOMIZE USR 32768` + bloc CODE à $8000).
+- **Grille E1-E6 PASS** (preuves `resultats/z13/`) : E1 lossless ;
+  E2 player **bit-exact** (10 805/10 805 écritures bus AY vs simulateur
+  ISR miroir, modèle frame 69888 T-states) ; E3 bascule filtre
+  (reglog exact) + sécurité AY nu (0 écriture $10+) + audio non nul ;
+  **E4 boot end-to-end sous la ROM 48K réelle** (`test_boot_tap.c`,
+  8/8 : copyright décodé, frappe clavier matrice `LOAD ""`, bloc CODE
+  chargé à $8000, player démarré R $16=$89, musique 618 écritures,
+  ESPACE bascule le filtre dans les deux sens, border rouge/blanc) ;
+  E5 `make test` vert + ZEXALL complet ; E6 SHA256 stables
+  (`.tap` `482b688a…`).
+- **Bug majeur corrigé** (trouvé par E4) : encodage du nombre 32768 en
+  ligne BASIC tokenisée — forme entière Spectrum `00 00 LL HH 00`
+  (`0E 00 00 00 80 00`), prouvée par oracle ROM (ligne `10 PRINT 32768`
+  tapée au clavier injecté puis relue en RAM). La forme initiale
+  décodait en 128 → USR sautait à $0080 dans la ROM. + 5 autres
+  corrections prouvées (endianness offsets .mus, harnais E3 mort,
+  reset_all, vecteur IM 2, debounce clavier) — détail NOTE-Z13 §3.
+- `aydump.c` additif consigné : MAX_HEX 65536, garde 500M cycles.
+
+**Preuves** : `resultats/z13/` (NOTE-Z13.md §3 résultats, ym_trace.txt,
+phantasie3.mus/.tap, e4_boot.txt, e2_e3_verification.txt,
+extract_stats.txt, player_listing.txt). **À valider par Jérôme sur le
+MiST** : `resultats/z13/phantasie3.tap` — la musique démarre seule,
+ESPACE bascule le filtre SPA (border rouge = LP fc≈709 Hz Q≈2,8).

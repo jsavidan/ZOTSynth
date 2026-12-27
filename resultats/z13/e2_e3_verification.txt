@@ -1,0 +1,12 @@
+E2 : attendu 10805 écritures sur 3054 frames (modèle 69888 T-states)
+E2 : stim 10805 écritures, attendu 10805, premier désaccord : None
+E2 : PASS (préfixe True, queue True)
+E3a reglog spa1 : PASS
+E3b stim spa0 : 14 écritures, 0 avec reg ≥ $10 → PASS
+E3c PCM : 2478647/2928001 samples non nuls, max 280 → PASS
+
+  E2 sequence ecritures        : PASS
+  E3a reglog filtre spa1       : PASS
+  E3b securite AY nu spa0      : PASS
+  E3c audio non nul            : PASS
+VERDICT : PASS

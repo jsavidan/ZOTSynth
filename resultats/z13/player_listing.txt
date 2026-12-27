@@ -1,0 +1,289 @@
+8000  F3                   di
+8001  31 00 F0             ld sp,$F000
+8004  CD 24 80             call init_all
+8007  21 00 FE             ld hl,$FE00
+800A  11 A3 80             ld de,isr
+800D  06 00                ld b,0
+800F  72                   ld (hl),d             ; octet pair = octet FORT de isr
+8010  23                   inc hl
+8011  73                   ld (hl),e             ; octet impair = octet FAIBLE de isr
+8012  23                   inc hl
+8013  10 FA                djnz im2_fill
+8015  3E FE                ld a,$FE
+8017  ED 47                ld i,a
+8019  ED 5E                im 2
+801B  FB                   ei
+801C  CD EB 81             call poll_key
+801F  CD 9A 81             call apply_toggle
+8022  18 F8                jr main_loop
+8024  01 FD FF             ld bc,AY_SELECT
+8027  3E 16                ld a,SPA_ID
+8029  ED 79                out (c),a           ; select $16
+802B  ED 78                in a,(c)            ; lire la donnée (bc toujours $FFFD)
+802D  FE 89                cp SPA_IDVAL
+802F  28 06                jr z,ia_spa
+8031  AF                   xor a
+8032  32 0E 82             ld (spa_present),a
+8035  18 05                jr ia_reset
+8037  3E 01                ld a,1
+8039  32 0E 82             ld (spa_present),a
+803C  CD 40 80             call reset_all
+803F  C9                   ret
+8040  AF                   xor a
+8041  32 12 82             ld (loop_request),a
+8044  21 28 82             ld hl,MUS_ADDR+6
+8047  06 0E                ld b,14
+8049  7E                   ld a,(hl)           ; reg
+804A  23                   inc hl
+804B  57                   ld d,a              ; d = reg (DE préservé par ay_write)
+804C  7E                   ld a,(hl)           ; val
+804D  23                   inc hl
+804E  32 0B 82             ld (ay_val),a
+8051  7A                   ld a,d
+8052  CD 80 81             call ay_write       ; préserve HL,BC,DE
+8055  10 F2                djnz ra_loop
+8057  2A 22 82             ld hl,(MUS_ADDR)
+805A  7E                   ld a,(hl)
+805B  23                   inc hl
+805C  32 13 82             ld (chan0),a
+805F  22 14 82             ld (chan0+1),hl
+8062  2A 24 82             ld hl,(MUS_ADDR+2)
+8065  7E                   ld a,(hl)
+8066  23                   inc hl
+8067  32 18 82             ld (chan1),a
+806A  22 19 82             ld (chan1+1),hl
+806D  2A 26 82             ld hl,(MUS_ADDR+4)
+8070  7E                   ld a,(hl)
+8071  23                   inc hl
+8072  32 1D 82             ld (chan2),a
+8075  22 1E 82             ld (chan2+1),hl
+8078  3A 29 82             ld a,(MUS_ADDR+7)
+807B  32 16 82             ld (chan0+3),a
+807E  3A 2B 82             ld a,(MUS_ADDR+9)
+8081  E6 0F                and $0F
+8083  32 17 82             ld (chan0+4),a
+8086  3A 2D 82             ld a,(MUS_ADDR+11)
+8089  32 1B 82             ld (chan1+3),a
+808C  3A 2F 82             ld a,(MUS_ADDR+13)
+808F  E6 0F                and $0F
+8091  32 1C 82             ld (chan1+4),a
+8094  3A 31 82             ld a,(MUS_ADDR+15)
+8097  32 20 82             ld (chan2+3),a
+809A  3A 33 82             ld a,(MUS_ADDR+17)
+809D  E6 0F                and $0F
+809F  32 21 82             ld (chan2+4),a
+80A2  C9                   ret
+80A3  F5                   push af
+80A4  C5                   push bc
+80A5  D5                   push de
+80A6  E5                   push hl
+80A7  21 13 82             ld hl,chan0
+80AA  AF                   xor a
+80AB  32 0C 82             ld (per_base),a
+80AE  3E 08                ld a,8
+80B0  32 0D 82             ld (vol_base),a
+80B3  CD E5 80             call proc_chan
+80B6  21 18 82             ld hl,chan1
+80B9  3E 02                ld a,2
+80BB  32 0C 82             ld (per_base),a
+80BE  3E 09                ld a,9
+80C0  32 0D 82             ld (vol_base),a
+80C3  CD E5 80             call proc_chan
+80C6  21 1D 82             ld hl,chan2
+80C9  3E 04                ld a,4
+80CB  32 0C 82             ld (per_base),a
+80CE  3E 0A                ld a,10
+80D0  32 0D 82             ld (vol_base),a
+80D3  CD E5 80             call proc_chan
+80D6  3A 12 82             ld a,(loop_request)
+80D9  B7                   or a
+80DA  28 03                jr z,isr_done
+80DC  CD 40 80             call reset_all
+80DF  E1                   pop hl
+80E0  D1                   pop de
+80E1  C1                   pop bc
+80E2  F1                   pop af
+80E3  FB                   ei
+80E4  C9                   ret
+80E5  35                   dec (hl)              ; counter--
+80E6  C0                   ret nz                ; pas d'événement ce frame
+80E7  23                   inc hl                ; → stream_lo
+80E8  5E                   ld e,(hl)
+80E9  23                   inc hl                ; → stream_hi
+80EA  56                   ld d,(hl)             ; DE = pointeur de flux
+80EB  23                   inc hl                ; → per_lo
+80EC  23                   inc hl                ; → per_hi (HL = &per_hi pendant la boucle)
+80ED  1A                   ld a,(de)             ; tag
+80EE  13                   inc de
+80EF  FE FF                cp $FF
+80F1  28 7F                jr z,pc_end
+80F3  47                   ld b,a                ; sauvegarde tag
+80F4  E6 0F                and $0F
+80F6  4F                   ld c,a                ; c = typ
+80F7  79                   ld a,c
+80F8  FE 0F                cp $0F
+80FA  28 69                jr z,pc_next          ; wait : no-op (fractionne les longs deltas)
+80FC  FE 03                cp $03
+80FE  28 3F                jr z,pc_mixer
+8100  FE 02                cp $02
+8102  28 2E                jr z,pc_vol
+8104  FE 01                cp $01
+8106  28 0F                jr z,pc_delta
+8108  1A                   ld a,(de)             ; lo
+8109  13                   inc de
+810A  2B                   dec hl                ; → &per_lo
+810B  77                   ld (hl),a
+810C  23                   inc hl                ; → &per_hi
+810D  1A                   ld a,(de)             ; hi
+810E  13                   inc de
+810F  E6 0F                and $0F
+8111  77                   ld (hl),a
+8112  CD 4B 81             call pc_write_per
+8115  18 4E                jr pc_next
+8117  1A                   ld a,(de)             ; delta signé
+8118  13                   inc de
+8119  47                   ld b,a
+811A  2B                   dec hl                ; → &per_lo
+811B  7E                   ld a,(hl)
+811C  80                   add a,b               ; per_lo += delta (mod 256), C = carry out
+811D  77                   ld (hl),a
+811E  23                   inc hl                ; → &per_hi
+811F  38 07                jr c,pd_carry
+8121  CB 78                bit 7,b
+8123  28 08                jr z,pd_done          ; delta ≥ 0 sans carry → rien
+8125  35                   dec (hl)              ; delta < 0 et borrow → per_hi--
+8126  18 05                jr pd_done
+8128  CB 78                bit 7,b
+812A  20 01                jr nz,pd_done         ; delta < 0 avec carry → pas de borrow
+812C  34                   inc (hl)              ; delta ≥ 0 avec carry → per_hi++
+812D  CD 4B 81             call pc_write_per
+8130  18 33                jr pc_next
+8132  1A                   ld a,(de)
+8133  13                   inc de
+8134  32 0B 82             ld (ay_val),a
+8137  3A 0D 82             ld a,(vol_base)
+813A  CD 80 81             call ay_write
+813D  18 26                jr pc_next
+813F  1A                   ld a,(de)
+8140  13                   inc de
+8141  32 0B 82             ld (ay_val),a
+8144  3E 07                ld a,7
+8146  CD 80 81             call ay_write
+8149  18 1A                jr pc_next
+814B  2B                   dec hl                ; → &per_lo
+814C  7E                   ld a,(hl)
+814D  32 0B 82             ld (ay_val),a
+8150  3A 0C 82             ld a,(per_base)
+8153  CD 80 81             call ay_write
+8156  23                   inc hl                ; → &per_hi
+8157  7E                   ld a,(hl)
+8158  E6 0F                and $0F
+815A  32 0B 82             ld (ay_val),a
+815D  3A 0C 82             ld a,(per_base)
+8160  3C                   inc a
+8161  CD 80 81             call ay_write
+8164  C9                   ret
+8165  1A                   ld a,(de)             ; delta suivant
+8166  13                   inc de
+8167  B7                   or a
+8168  28 83                jr z,pc_evloop        ; delta 0 → même frame
+816A  2B                   dec hl                ; → &per_lo
+816B  2B                   dec hl                ; → &stream_hi
+816C  72                   ld (hl),d
+816D  2B                   dec hl                ; → &stream_lo
+816E  73                   ld (hl),e
+816F  2B                   dec hl                ; → &counter
+8170  77                   ld (hl),a
+8171  C9                   ret
+8172  2B                   dec hl                ; → &per_lo
+8173  2B                   dec hl                ; → &stream_hi
+8174  72                   ld (hl),d
+8175  2B                   dec hl                ; → &stream_lo
+8176  73                   ld (hl),e
+8177  2B                   dec hl                ; → &counter
+8178  AF                   xor a
+8179  77                   ld (hl),a
+817A  3E 01                ld a,1
+817C  32 12 82             ld (loop_request),a
+817F  C9                   ret
+8180  C5                   push bc
+8181  01 FD FF             ld bc,AY_SELECT
+8184  ED 79                out (c),a             ; select
+8186  3A 0B 82             ld a,(ay_val)
+8189  01 FD BF             ld bc,AY_DATA
+818C  ED 79                out (c),a             ; data
+818E  C1                   pop bc
+818F  C9                   ret
+8190  57                   ld d,a                ; d = reg
+8191  7B                   ld a,e
+8192  32 0B 82             ld (ay_val),a
+8195  7A                   ld a,d
+8196  CD 80 81             call ay_write         ; préserve DE
+8199  C9                   ret
+819A  3A 10 82             ld a,(toggle_request)
+819D  B7                   or a
+819E  C8                   ret z
+819F  AF                   xor a
+81A0  32 10 82             ld (toggle_request),a
+81A3  3A 0E 82             ld a,(spa_present)
+81A6  B7                   or a
+81A7  C8                   ret z                   ; pas de SPA-8913 → ignoré (sécurité AY nu)
+81A8  3A 0F 82             ld a,(filter_on)
+81AB  B7                   or a
+81AC  20 1F                jr nz,at_raw
+81AE  3E 01                ld a,1
+81B0  32 0F 82             ld (filter_on),a
+81B3  3E 02                ld a,2
+81B5  D3 FE                out ($FE),a             ; border rouge
+81B7  3E 10                ld a,SPA_CONFIG
+81B9  1E 00                ld e,FILT_CONFIG
+81BB  CD 90 81             call spa_write
+81BE  3E 11                ld a,SPA_CUTOFF
+81C0  1E 40                ld e,FILT_CUTOFF
+81C2  CD 90 81             call spa_write
+81C5  3E 12                ld a,SPA_RES
+81C7  1E 0A                ld e,FILT_RES
+81C9  CD 90 81             call spa_write
+81CC  C9                   ret
+81CD  AF                   xor a
+81CE  32 0F 82             ld (filter_on),a
+81D1  3E 07                ld a,7
+81D3  D3 FE                out ($FE),a             ; border blanc
+81D5  3E 10                ld a,SPA_CONFIG
+81D7  1E 00                ld e,RAW_CONFIG
+81D9  CD 90 81             call spa_write
+81DC  3E 11                ld a,SPA_CUTOFF
+81DE  1E 7F                ld e,RAW_CUTOFF
+81E0  CD 90 81             call spa_write
+81E3  3E 12                ld a,SPA_RES
+81E5  1E 00                ld e,RAW_RES
+81E7  CD 90 81             call spa_write
+81EA  C9                   ret
+81EB  3E 7F                ld a,$7F
+81ED  DB FE                in a,($FE)              ; port $7FFE : ligne 7, bit 0 = SPACE (actif bas)
+81EF  CB 47                bit 0,a
+81F1  28 0A                jr z,pk_down
+81F3  3A 11 82             ld a,(key_prev)
+81F6  B7                   or a
+81F7  C8                   ret z                   ; déjà relâchée
+81F8  AF                   xor a
+81F9  32 11 82             ld (key_prev),a
+81FC  C9                   ret
+81FD  3A 11 82             ld a,(key_prev)
+8200  B7                   or a
+8201  C0                   ret nz                  ; déjà enfoncée (anti-rebond)
+8202  3E 01                ld a,1
+8204  32 11 82             ld (key_prev),a
+8207  32 10 82             ld (toggle_request),a
+820A  C9                   ret
+820B  00                   ay_val:         db 0
+820C  00                   per_base:       db 0
+820D  00                   vol_base:       db 0
+820E  00                   spa_present:    db 0
+820F  00                   filter_on:      db 0
+8210  00                   toggle_request: db 0
+8211  00                   key_prev:       db 0
+8212  00                   loop_request:   db 0
+8213  00 00 00 00 00       chan0:          db 0,0,0,0,0
+8218  00 00 00 00 00       chan1:          db 0,0,0,0,0
+821D  00 00 00 00 00       chan2:          db 0,0,0,0,0

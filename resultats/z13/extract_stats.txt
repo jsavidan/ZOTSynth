@@ -1,0 +1,7 @@
+trace : resultats/z13/ym_trace.txt
+frames play : 2898
+flux .mus : 16922 octets (offsets flux (34, 5961, 12182))
+événements : {0: {'abs': 3, 'delta': 1687, 'vol': 283, 'mixer': 1, 'wait': 0}, 1: {'abs': 90, 'delta': 1642, 'vol': 311, 'mixer': 0, 'wait': 0}, 2: {'abs': 8, 'delta': 1378, 'vol': 190, 'mixer': 0, 'wait': 1}}
+décodage : 2899 frames, 0 boucle(s)
+E1 lossless : PASS
+boucle : PASS

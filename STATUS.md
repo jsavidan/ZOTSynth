@@ -1,7 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 28/12/2026 ~00:05 (session Z11, post-scriptum
-validation réelle S2).
+Dernière mise à jour : 28/12/2026 (session Z13, démo Phantasie III .tap).
 
 ## État vrai
 
@@ -37,6 +36,14 @@ validation réelle S2).
     côté MNS. Accusé de réception déposé dans l'INBOX.
 - Commit amont figé : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`
   (branche `main` locale inchangée).
+- **Z13 FAIT** (branche `z13`, poussée) : démo « Phantasie III » —
+  player Z80 IM 2 (546 o) + image .tap (17 541 o) bootable OSD MiST,
+  grille E1-E6 PASS dont **E4 boot end-to-end sous ROM 48K réelle 8/8**
+  (`test_boot_tap.c`) ; bug encodage BASIC forme entière Spectrum
+  corrigé (preuve oracle ROM) ; E2 bit-exact 10 805/10 805 écritures ;
+  E5 make test + ZEXALL verts ; E6 SHA256 stables. Livrable à écouter :
+  `resultats/z13/phantasie3.tap` (ESPACE = bascule filtre SPA-8913).
+  Preuves : `resultats/z13/NOTE-Z13.md` §3.
 
 - **Z3 FAIT** (branche `z3`, poussée) : UART MIDI simulée $18/$19
   (spec §3bis) + pilote Z80 prototype. Modèle : 320 µs/octet exact
