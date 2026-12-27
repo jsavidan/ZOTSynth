@@ -1,0 +1,22 @@
+{
+  "name": "env_shape_00",
+  "desc": "Forme d'enveloppe 0 (R13=0) — CONT=0 ATT=0 : course descendante unique puis maintien à 0 (niveau final)",
+  "date_utc": "2026-12-27T14:53:25Z",
+  "fa_hz": 1750000.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 100.0,
+  "samples": 4801,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "env_shape_00.pcm",
+  "pcm_sha256": "36c770b6c86b439fb8f4806cd0764f50378743165f81e1f2171f72bbea8999ef",
+  "script_file": "scripts/dumps/env_shape_00.txt",
+  "script_sha256": "e6d1d48a8817171b9463d7686262757a03f16021c2314759875863c031d38663",
+  "command": "./aydump scripts/dumps/env_shape_00.txt resultats/z4/turbo",
+  "fork_commit": "ee5c5f1957407ed6e18b7dc8c2095d097510548d",
+  "spa": false,
+  "cpu_hz": 56000000.0,
+  "tstates_per_frame": 1118208,
+  "uart": false,
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

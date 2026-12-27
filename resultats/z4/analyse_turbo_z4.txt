@@ -1,0 +1,56 @@
+INFO T2 : deltas de compte replay vs référence : [0, 1] (frontière fp documentée z3b)
+
+--- T5 : carte de dérive re-exécution @ 56 MHz vs 3,5 MHz ---
+vecteur                                    brut                 filtré
+env_cont1_vs_cont0                   max|Δ|=255                       
+env_retrigger_course                 max|Δ|=246                       
+env_retrigger_hold                   max|Δ|=255                       
+env_shape_00                         max|Δ|=255                       
+env_shape_01                         max|Δ|=255                       
+env_shape_02                         max|Δ|=255                       
+env_shape_03                         max|Δ|=255                       
+env_shape_04                          max|Δ|=61                       
+env_shape_05                          max|Δ|=61                       
+env_shape_06                          max|Δ|=61                       
+env_shape_07                          max|Δ|=61                       
+env_shape_08                         max|Δ|=255                       
+env_shape_09                         max|Δ|=255                       
+env_shape_10                         max|Δ|=255                       
+env_shape_11                         max|Δ|=255                       
+env_shape_12                         max|Δ|=255                       
+env_shape_13                          max|Δ|=61                       
+env_shape_14                          max|Δ|=61                       
+env_shape_15                         max|Δ|=255                       
+noise_np16                           max|Δ|=255                       
+silence                               identique                       
+spa_clip                             max|Δ|=765            max|Δ|=4551
+spa_cutoff_sweep_bp                  max|Δ|=255             max|Δ|=153
+spa_cutoff_sweep_hp                  max|Δ|=255             max|Δ|=365
+spa_cutoff_sweep_lp                  max|Δ|=255             max|Δ|=244
+spa_default_env                       max|Δ|=61              max|Δ|=35
+spa_default_tone                     max|Δ|=255             max|Δ|=220
+spa_detect                            identique              identique
+spa_res_sweep_bp                     max|Δ|=255             max|Δ|=593
+tone_sweep                           max|Δ|=255                       
+tone_tp0008                          max|Δ|=255                       
+tone_tp0064                          max|Δ|=255                       
+tone_tp0253                          max|Δ|=255                       
+tone_tp1000                          max|Δ|=255                       
+tone_tp4095                          max|Δ|=255                       
+uart_pilote                           identique              identique
+uart_t8_tx                            identique              identique
+uart_t9_burst                         identique              identique
+uart_t9_echo                          identique              identique
+uart_t9_rate                          identique              identique
+
+INFO T5 : 7/40 vecteurs brut bit-identiques à 56 MHz ; les autres dérivent (chemin registres, attendu spec §6ter)
+
+--- T6 : UART @ 56 MHz vs 3,5 MHz ---
+uart_t8_tx       rx_lost 3,5 MHz=0 56 MHz=0  tx_bytes 3,5=3 56=3
+uart_t9_echo     rx_lost 3,5 MHz=0 56 MHz=0  tx_bytes 3,5=9 56=9
+uart_t9_burst    rx_lost 3,5 MHz=2 56 MHz=2  tx_bytes 3,5=4 56=4
+uart_t9_rate     rx_lost 3,5 MHz=2 56 MHz=0  tx_bytes 3,5=21 56=23
+uart_pilote      rx_lost 3,5 MHz=0 56 MHz=0  tx_bytes 3,5=12 56=12
+
+---
+Total: 116 contrôles, 0 échecs

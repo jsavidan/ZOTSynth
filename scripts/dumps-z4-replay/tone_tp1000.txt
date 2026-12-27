@@ -1,0 +1,10 @@
+# tone_tp1000 — replay de la trace stim (Z4, CPU parkée)
+# Référence : resultats/z2/dumps-z1-regen/tone_tp1000.pcm
+# Trace : resultats/z2/dumps-z1-regen/stim/tone_tp1000.stim.csv
+name tone_tp1000
+desc replay stim de tone_tp1000 (Z4)
+load 0x8000
+duration_ms 200.0
+fa 1750000.0
+fs 48000.0
+replay resultats/z2/dumps-z1-regen/stim/tone_tp1000.stim.csv

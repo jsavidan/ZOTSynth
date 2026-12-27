@@ -357,3 +357,61 @@ env_shape_04 = 6,000 µs = 21 T-states ; constat « aucune contention ULA
 encourue par les programmes de dump » ; chaîne de sim MNS prête,
 lancement après le build hardware s1-nc1) + clôture de session consignée
 (NOTE + avancement + STATUS + présents SHA256).
+
+## Session Z4 — 27/12/2026 (branche `z4`) — passe turbo 56 MHz (spec §6ter/§6quater)
+
+**Arbitrage Jérôme (27/12)** : jalon = passe turbo, scope = **les deux**
+(re-exécution des programmes Z80 à 56 MHz **et** replay des traces stim
+à temps AY identiques). NOTE préalable R1 : `resultats/z4/NOTE-Z4.md`
+(design, hypothèses H1-H5, grille T1-T9 pré-enregistrée).
+
+**Implémentation** (derrière drapeaux, défaut bit-identique) :
+- `spectrum.c/h` : champs `cpu_hz` / `tstates_per_frame` dans
+  `ZXSpectrum` + `zx_set_cpu_hz()` (défaut 3,5 MHz / 69888 inchangé ;
+  frame réelle ~50,08 Hz conservée, H1) ; chemin AY/temps/capture
+  scalé sur les champs au lieu des constantes.
+- `aydump.c` : clés script `cpu_hz` / `replay` + env
+  `ZOTSYNTH_CPU_HZ` / `ZOTSYNTH_REPLAY` ; capture scalée
+  (`target = duration_ms × cpu_hz/1000`, garde scalée H5) ; **mode
+  replay** (CPU parkée, H3) : parse la trace `.stim.csv`, applique
+  L/W/R aux temps `ay->t` exacts, compte les mismatches de lecture
+  (H4) ; sidecar enrichi (`cpu_hz`, `tstates_per_frame`,
+  `replay_reads`, `replay_read_mismatches`).
+- Scripts : `gen_replay_scripts_z4.py` (27 scripts replay générés dans
+  `scripts/dumps-z4-replay/`), `run_turbo_z4.sh` (runner complet :
+  replay @3,5 + @56, turbo 40 vecteurs, non-régression T1),
+  `analyze_turbo_z4.py` (grille T).
+
+**Vérifications (grille T1-T9, NOTE-Z4 §4 + amendement R11 §6)** :
+- **T1 OK** : défaut 3,5 MHz inchangé — manifestes Z1/Z2/Z3/z3b
+  identiques à HEAD + revérifiés `shasum -a 256 -c` (6 manifestes).
+- **T2/T3/T4 OK** : 27 vecteurs replay (24 T1-T3 + 3 NC-1) —
+  préfixes communs bit-identiques, deltas de compte ∈ {0,1}
+  (frontière fp documentée z3b ; amendement R11 : T2 = préfixe +
+  delta ≤ 1, pas bit-identique strict), **0 mismatch de lecture R** ;
+  replay @56 == replay @3,5 **SHA256 identiques 27/27** (T4 strict).
+  Le livrable z3b est validé de bout en bout : une trace stim suffit
+  à rejouer le PCM de référence.
+- **T5 — carte de dérive @56 MHz vs 3,5 MHz (40 vecteurs)** :
+  7/40 bit-identiques (`silence`, `spa_detect`, 5 UART — PCM silence
+  trivial) ; les 33 autres dérivent par le **chemin registres**
+  (écritures ~16× plus tôt dans le temps AY) : max|Δ| brut jusqu'à
+  255 (tons/bruit/enveloppes), 61 borné pour les formes maintenues à
+  31 (4-7, 13, 14) ; filtré jusqu'à **4551** (`spa_clip`). Quantifié
+  pour MNS : la claim §6ter « PCM bit-identiques » ne tient que pour
+  les vecteurs sans écriture audio timing-dépendante.
+- **T6 — UART @56 MHz** : `uart_t9_rate` **rx_lost 2→0**, tx_bytes
+  21→23 (20 écholés + 3 démarrage) — le driver polling-echo **tient
+  le full-duplex 31250 bauds en turbo** (§6quater illustré mesuré) ;
+  `uart_t9_burst` rx_lost 2→2 (buffer 1 octet, physique invariant) ;
+  TX toujours 320,000 µs (5/5).
+- **T7 OK** : `make all` 0 warning ; `make test` vert (158/158,
+  58/58, 78/78, 238/238, 100/100 asm) ; ZEXALL **byte-identique** à
+  Z1 (`resultats/z4/zexall-z4.log`).
+- **T8 OK** : rejouabilité — double exécution du runner, 3 manifestes
+  payload stables.
+- **Analyse** : `resultats/z4/analyse_turbo_z4.txt` — **116 contrôles,
+  0 échecs**.
+
+**Échange INBOX** : note d'info déposée côté MNS (carte de dérive
+turbo + résultat UART turbo + références replay) pour S1b/S3.

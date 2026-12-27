@@ -1,0 +1,22 @@
+{
+  "name": "tone_tp0064",
+  "desc": "Ton canal A fixe, TP=64 → fT = fA/(16·TP) = 1709.0 Hz, vol 15",
+  "date_utc": "2026-12-27T14:53:25Z",
+  "fa_hz": 1750000.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 50.0,
+  "samples": 2401,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "tone_tp0064.pcm",
+  "pcm_sha256": "67de58fa867c817f162755e9dfbce8dd0fb3dbc62885630313025755445fec16",
+  "script_file": "scripts/dumps/tone_tp0064.txt",
+  "script_sha256": "88a311b9563cc3c7a59b0396982cb4b9a37c79967957aa2a5651155f3ca541d1",
+  "command": "./aydump scripts/dumps/tone_tp0064.txt resultats/z4/turbo",
+  "fork_commit": "ee5c5f1957407ed6e18b7dc8c2095d097510548d",
+  "spa": false,
+  "cpu_hz": 56000000.0,
+  "tstates_per_frame": 1118208,
+  "uart": false,
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

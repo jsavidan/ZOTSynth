@@ -1,0 +1,10 @@
+# env_retrigger_course — replay de la trace stim (Z4, CPU parkée)
+# Référence : resultats/z3b/dumps/env_retrigger_course.pcm
+# Trace : resultats/z3b/dumps/env_retrigger_course.stim.csv
+name env_retrigger_course
+desc replay stim de env_retrigger_course (Z4)
+load 0x8000
+duration_ms 100.0
+fa 1750000.0
+fs 48000.0
+replay resultats/z3b/dumps/env_retrigger_course.stim.csv

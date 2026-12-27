@@ -1,0 +1,10 @@
+# tone_sweep — replay de la trace stim (Z4, CPU parkée)
+# Référence : resultats/z2/dumps-z1-regen/tone_sweep.pcm
+# Trace : resultats/z2/dumps-z1-regen/stim/tone_sweep.stim.csv
+name tone_sweep
+desc replay stim de tone_sweep (Z4)
+load 0x8000
+duration_ms 150.0
+fa 1750000.0
+fs 48000.0
+replay resultats/z2/dumps-z1-regen/stim/tone_sweep.stim.csv

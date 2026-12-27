@@ -134,7 +134,8 @@ static int parse_script(const char *path, char *name, size_t namesz,
                         uint32_t *load_addr, uint8_t *hex, size_t *hexlen,
                         double *duration_ms, double *fa, double *fs,
                         char *desc, size_t descsz, int *spa,
-                        UartCfg *uart, int *stim) {
+                        UartCfg *uart, int *stim, double *cpu_hz,
+                        char *replay, size_t replaysz) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
     /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
@@ -146,6 +147,8 @@ static int parse_script(const char *path, char *name, size_t namesz,
     memset(uart, 0, sizeof(*uart));
     uart->rxgap_us = 320.0;   /* cadence MIDI réelle 31250 bauds */
     *stim = 0;
+    *cpu_hz = 3500000.0;      /* défaut nominal (Z4) */
+    replay[0] = '\0';
     while (fgets(line, sizeof(line), f)) {
         size_t linelen = strlen(line);
         if (linelen == sizeof(line) - 1 && line[linelen - 1] != '\n') {
@@ -205,14 +208,24 @@ static int parse_script(const char *path, char *name, size_t namesz,
             uart->present = 1;
         } else if (strcmp(key, "stim") == 0) {
             *stim = atoi(val) ? 1 : 0;
+        } else if (strcmp(key, "cpu_hz") == 0) {
+            *cpu_hz = strtod(val, NULL);
+        } else if (strcmp(key, "replay") == 0) {
+            snprintf(replay, replaysz, "%s", val);
         }
     }
     fclose(f);
-    if (name[0] == '\0' || *hexlen == 0) {
-        fprintf(stderr, "aydump: script %s incomplete (name/hex requis)\n", path);
+    if (name[0] == '\0') {
+        fprintf(stderr, "aydump: script %s incomplete (name requis)\n", path);
         return -1;
     }
-    if (*load_addr < 0x4000 || *load_addr + *hexlen > 0x10000) {
+    if (replay[0] == '\0' && *hexlen == 0) {
+        fprintf(stderr, "aydump: script %s incomplete (hex ou replay requis)\n",
+                path);
+        return -1;
+    }
+    if (*hexlen > 0 &&
+        (*load_addr < 0x4000 || *load_addr + *hexlen > 0x10000)) {
         fprintf(stderr, "aydump: load address out of RAM range\n");
         return -1;
     }
@@ -244,13 +257,19 @@ int main(int argc, char **argv) {
     uint32_t load_addr; uint8_t hex[MAX_HEX]; size_t hexlen;
     double duration_ms, fa, fs;
     int spa = 0, stim = 0;
+    double cpu_hz = 3500000.0;
+    char replay[1024] = "";
     UartCfg uart;
     if (parse_script(script_path, name, sizeof(name), &load_addr, hex, &hexlen,
                      &duration_ms, &fa, &fs, desc, sizeof(desc), &spa,
-                     &uart, &stim) != 0)
+                     &uart, &stim, &cpu_hz, replay, sizeof(replay)) != 0)
         return 1;
     if (getenv("ZOTSYNTH_STIM") && atoi(getenv("ZOTSYNTH_STIM")))
         stim = 1;   /* forçage environnement (replays traces T1-T3) */
+    if (getenv("ZOTSYNTH_CPU_HZ"))
+        cpu_hz = strtod(getenv("ZOTSYNTH_CPU_HZ"), NULL);   /* Z4 turbo */
+    if (getenv("ZOTSYNTH_REPLAY"))
+        snprintf(replay, sizeof(replay), "%s", getenv("ZOTSYNTH_REPLAY"));
     if (uart.present && !spa) {
         fprintf(stderr, "aydump: clés UART (rxfile/txfile/...) requièrent spa 1\n");
         return 1;
@@ -261,6 +280,8 @@ int main(int argc, char **argv) {
     /* Machine 48K + AY attaché (drapeau : sans attachement, ZOT strict). */
     static ZXSpectrum zx;
     zx_init(&zx, zx_spectrum_rom);
+    if (cpu_hz != 3500000.0)
+        zx_set_cpu_hz(&zx, cpu_hz);   /* Z4 turbo (défaut inchangé) */
     AY *ay = ay_create(fa);
     if (!ay) { fprintf(stderr, "aydump: ay_create failed\n"); return 1; }
     if (spa) ay_set_spa_mode(ay, 1);
@@ -329,26 +350,70 @@ int main(int argc, char **argv) {
         g_stim_count = 0;
     }
 
-    /* Charge le programme Z80 en RAM et place PC/SP. Le programme commence
-     * par DI (interruptions masquées : z80_interrupt les ignore si iff1=0). */
-    memcpy(&zx.memory[load_addr - 0x4000], hex, hexlen);
-    zx.cpu.pc = (uint16_t)load_addr;
-    zx.cpu.sp = 0xF000;
+    /* Capture : deux modes (Z4).
+     * - programme : charge le Z80 et tick la machine (cpu_hz paramétrable,
+     *   défaut 3,5 MHz) ;
+     * - replay : CPU parkée, la trace stim pilote l'AY directement aux
+     *   temps ay->t de la trace ( fidele au banc unitaire MNS ). */
+    uint64_t replay_reads = 0, replay_read_mismatches = 0;
+    if (replay[0]) {
+        FILE *rf = fopen(replay, "r");
+        if (!rf) { fprintf(stderr, "aydump: cannot open %s\n", replay); return 1; }
+        char line[256];
+        double duration_s = duration_ms / 1000.0;
+        if (!fgets(line, sizeof(line), rf)) { /* en-tête */
+            fprintf(stderr, "aydump: %s vide\n", replay); return 1;
+        }
+        while (fgets(line, sizeof(line), rf)) {
+            char op;
+            unsigned reg, val = 0;
+            double t;
+            /* formats : "t,L,rr," (val vide) ou "t,W,rr,vv" / "t,R,rr,vv" */
+            if (sscanf(line, "%lf,%c,%x,%x", &t, &op, &reg, &val) < 3)
+                continue;
+            if (t > ay->t)
+                ay_advance(ay, t - ay->t);
+            if (op == 'L') {
+                ay_latch(ay, (uint8_t)reg);
+            } else if (op == 'W') {
+                ay_write(ay, (uint8_t)val);
+            } else if (op == 'R') {
+                uint8_t got = ay_read(ay);
+                replay_reads++;
+                if (got != (uint8_t)val)
+                    replay_read_mismatches++;
+            }
+        }
+        fclose(rf);
+        if (ay->t < duration_s)
+            ay_advance(ay, duration_s - ay->t);
+    } else {
+        /* Charge le programme Z80 en RAM et place PC/SP. Le programme
+         * commence par DI (interruptions masquées : z80_interrupt les
+         * ignore si iff1=0). */
+        memcpy(&zx.memory[load_addr - 0x4000], hex, hexlen);
+        zx.cpu.pc = (uint16_t)load_addr;
+        zx.cpu.sp = 0xF000;
 
-    /* Capture pendant duration_ms (temps machine en T-states à 3,5 MHz). */
-    uint64_t start = (uint64_t)zx.frame_count * ZX_TSTATES_PER_FRAME +
-                     zx.frame_tstates;
-    uint64_t target = start + (uint64_t)(duration_ms * 3500.0);
-    uint64_t guard = 0;
-    for (;;) {
-        zx_tick(&zx, 0);
-        uint64_t now = (uint64_t)zx.frame_count * ZX_TSTATES_PER_FRAME +
-                       zx.frame_tstates;
-        if (now >= target) break;
-        if (++guard > 200000000ULL) {
-            fprintf(stderr, "aydump: guard limit reached (programme bouclé ?)\n");
-            ay_destroy(ay);
-            return 1;
+        /* Capture pendant duration_ms de temps RÉEL (T-states scalés
+         * avec cpu_hz, Z4 turbo). */
+        uint64_t start = (uint64_t)zx.frame_count * zx.tstates_per_frame +
+                         zx.frame_tstates;
+        uint64_t target = start +
+            (uint64_t)(duration_ms * zx.cpu_hz / 1000.0);
+        uint64_t guard_limit =
+            (uint64_t)(200000000ULL * zx.cpu_hz / 3500000.0);
+        uint64_t guard = 0;
+        for (;;) {
+            zx_tick(&zx, 0);
+            uint64_t now = (uint64_t)zx.frame_count * zx.tstates_per_frame +
+                           zx.frame_tstates;
+            if (now >= target) break;
+            if (++guard > guard_limit) {
+                fprintf(stderr, "aydump: guard limit reached (programme bouclé ?)\n");
+                ay_destroy(ay);
+                return 1;
+            }
         }
     }
 
@@ -435,6 +500,16 @@ int main(int argc, char **argv) {
         fprintf(f, "  \"clip_final\": %d,\n", ay->clip);
     } else {
         fprintf(f, "  \"spa\": false,\n");
+    }
+    fprintf(f, "  \"cpu_hz\": %.1f,\n", zx.cpu_hz);
+    fprintf(f, "  \"tstates_per_frame\": %llu,\n",
+            (unsigned long long)zx.tstates_per_frame);
+    if (replay[0]) {
+        fprintf(f, "  \"replay_file\": \"%s\",\n", replay);
+        fprintf(f, "  \"replay_reads\": %llu,\n",
+                (unsigned long long)replay_reads);
+        fprintf(f, "  \"replay_read_mismatches\": %llu,\n",
+                (unsigned long long)replay_read_mismatches);
     }
     if (stim) {
         char stim_sha[65] = "";

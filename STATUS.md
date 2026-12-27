@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~19:20 (session z3b, terminée).
+Dernière mise à jour : 27/12/2026 ~16:00 (session Z4, terminée).
 
 ## État vrai
 
@@ -71,13 +71,41 @@ Dernière mise à jour : 27/12/2026 ~19:20 (session z3b, terminée).
   temporel validé croisé, aucune contention ULA sur les programmes de
   dump, sim MNS prête après build s1-nc1).
 
-## Prochain jalon (Z4 — à définir avec Jérôme)
+- **Z4 FAIT** (branche `z4`, poussée) : passe turbo 56 MHz (spec
+  §6ter/§6quater, arbitrage Jérôme : scope = les deux). `cpu_hz` /
+  `tstates_per_frame` paramétrables (défaut 3,5 MHz bit-identique,
+  frame ~50,08 Hz conservée) + **mode replay de trace stim**
+  (CPU parkée, clés `cpu_hz`/`replay`, env `ZOTSYNTH_CPU_HZ`/
+  `ZOTSYNTH_REPLAY`). Résultats (NOTE-Z4 §7, analyse **116 contrôles,
+  0 échecs**) : T1 non-régression OK ; 27 replay validés de bout en
+  bout (préfixes bit-identiques, deltas compte ∈ {0,1} — amendement
+  R11, 0 mismatch R, replay@56 == replay@3,5 SHA 27/27) ; **carte de
+  dérive turbo** : 7/40 bit-identiques (silence/spa_detect/UART),
+  33 dérivent par le chemin registres (max|Δ| brut 255, filtré 4551
+  spa_clip) — la claim §6ter « PCM bit-identiques » ne tient que sans
+  écriture audio timing-dépendante ; **UART turbo** : uart_t9_rate
+  rx_lost **2→0** (le polling-echo tient le full-duplex 31250 bauds
+  en turbo, §6quater mesuré), burst invariant (2, buffer 1 octet),
+  TX 320 µs immuable. make test vert (158/58/78/238/100), ZEXALL
+  byte-identique, rejouabilité prouvée (double run, manifestes
+  stables). Preuves : `resultats/z4/` (NOTE-Z4.md, replay/ 27,
+  replay-turbo/ 27, turbo/ 40, analyse_turbo_z4.txt, zexall-z4.log) ;
+  scripts `gen_replay_scripts_z4.py`, `run_turbo_z4.sh`,
+  `analyze_turbo_z4.py`, `dumps-z4-replay/` (27 scripts). Note d'info
+  INBOX déposée côté MNS (S1b/S3).
 
-Candidats : T10 (mux MIDI_OUT) quand le drapeau « $18/$19 touché depuis
-reset » sera acté côté MNS en S3 (différé par arbitrage 27/12) ; passe
-turbo 56 MHz des vecteurs (spec §6ter : PCM bit-identiques 3,5/56 MHz) ;
-consolidation du pilote instrument (drain RX en interruption — constat
-Z3 : un polling-echo séquentiel perd des octets à 31250 bauds).
+## Prochain jalon (Z5 — à arbitrer avec Jérôme)
+
+Candidats :
+- **Pilote instrument v2 IRQ** : drain RX en interruption (constat Z3 :
+  le polling-echo séquentiel perd 2 octets à 31250 bauds à 3,5 MHz ;
+  Z4 a montré qu'en turbo 56 MHz il tient — rx_lost 2→0 — mais le
+  cible reste le 3,5 MHz nominal) ;
+- **T10 mux MIDI_OUT** quand le drapeau « $18/$19 touché depuis
+  reset » sera acté côté MNS en S3 (différé par arbitrage 27/12) ;
+- **Support diagnostic des écarts sim T1-T3 côté MNS** (S1b lance sa
+  sim après le build hardware s1-nc1 ; l'oracle fournit traces stim +
+  replay validés Z4).
 
 Points transmis à MNS/S2-S3 : finding Z2 « cohérence de phase des 3
 canaux TON » (le vecteur T7 oracle utilise l'enveloppe partagée
@@ -129,7 +157,7 @@ oracle prêts pour les comparaisons FPGA.
 - **S2 (côté MNS)** : grille de tolérance chiffrée (max abs / RMS rel.)
   pour la comparaison filtrée oracle/FPGA — NOTE S2 (R1/R11) avant le
   premier build filtré.
-- **Z4** : objet du prochain jalon à définir avec Jérôme (candidats en
+- **Z5** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
   « Prochain jalon » ci-dessus).
 - **CoreMIDI** : plus tard ou jamais (Z3 = fichiers seulement).
 - **SSH GitHub** : enregistrer une clé pour rétablir le push SSH.
@@ -158,3 +186,9 @@ oracle prêts pour les comparaisons FPGA.
   NC-1, `convention-echantillonnage.md`, `analyse_stim_t1t3.txt`
   222/222) + `resultats/z2/dumps-z1-regen/stim/` (24 traces +
   manifeste). Runner : `scripts/run_stim_t1t3.sh`.
+- Preuves Z4 : `resultats/z4/` (NOTE-Z4.md grille T1-T9 + amendement
+  R11 §6 + résultats §7, `replay/` 27 + `replay-turbo/` 27 +
+  `turbo/` 40 vecteurs avec manifestes payload, `analyse_turbo_z4.txt`
+  116/116, `zexall-z4.log`). Runners : `scripts/run_turbo_z4.sh`,
+  `scripts/gen_replay_scripts_z4.py`, `scripts/analyze_turbo_z4.py`,
+  scripts replay générés `scripts/dumps-z4-replay/` (27).

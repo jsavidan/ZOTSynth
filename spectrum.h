@@ -114,6 +114,14 @@ typedef struct ZXSpectrum {
     /* Frame timing */
     uint32_t frame_tstates;        /* T-states into current frame (0..69887) */
     uint32_t frame_count;          /* Total frames elapsed */
+    /* Horloge CPU paramétrable (ZOTSynth Z4, passe turbo spec §6ter) :
+     * défaut 3,5 MHz / 69888 T-states par frame (~50,08 Hz réel).
+     * zx_set_cpu_hz scale tstates_per_frame pour conserver la frame
+     * réelle ; le modèle AY/filtre/UART avance en secondes réelles
+     * (horloges propres, spec §6quater). Défaut = comportement
+     * d'origine strict (bit-identique). */
+    double cpu_hz;
+    uint64_t tstates_per_frame;
     uint8_t flash_state;           /* FLASH toggle (0 or 1), flips every 16 frames */
 
     /* Framebuffer (optional): caller-provided RGB buffer (320*256*3 bytes).
@@ -141,6 +149,11 @@ typedef struct ZXSpectrum {
 /* Initialize the Spectrum. Stores the ROM pointer (not copied).
  * Resets CPU, clears RAM, all keys released. */
 void zx_init(ZXSpectrum *zx, const uint8_t *rom);
+
+/* Fixe l'horloge CPU (Z4 turbo) : cpu_hz en Hz, tstates_per_frame
+ * scalé pour conserver la frame réelle (~50,08 Hz). Défaut au
+ * zx_init : 3 500 000 Hz / 69888 T-states. */
+void zx_set_cpu_hz(ZXSpectrum *zx, double hz);
 
 /* Set or change the 16KB ROM pointer. The data is not copied --
  * the pointer must remain valid for the lifetime of the emulator. */

@@ -1,0 +1,10 @@
+# noise_np16 — replay de la trace stim (Z4, CPU parkée)
+# Référence : resultats/z2/dumps-z1-regen/noise_np16.pcm
+# Trace : resultats/z2/dumps-z1-regen/stim/noise_np16.stim.csv
+name noise_np16
+desc replay stim de noise_np16 (Z4)
+load 0x8000
+duration_ms 100.0
+fa 1750000.0
+fs 48000.0
+replay resultats/z2/dumps-z1-regen/stim/noise_np16.stim.csv

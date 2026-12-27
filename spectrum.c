@@ -427,7 +427,8 @@ static void zx_render_audio(ZXSpectrum *zx) {
         level = zx->speaker;
 
     for (int i = 0; i < ZX_AUDIO_SAMPLES; i++) {
-        uint32_t sample_t = (uint32_t)((uint64_t)i * ZX_TSTATES_PER_FRAME / ZX_AUDIO_SAMPLES);
+        uint32_t sample_t = (uint32_t)((uint64_t)i * zx->tstates_per_frame /
+                                       ZX_AUDIO_SAMPLES);
 
         /* Advance through events up to this sample's T-state. */
         while (event_idx < zx->beeper_event_count &&
@@ -451,6 +452,10 @@ void zx_init(ZXSpectrum *zx, const uint8_t *rom) {
     /* Store ROM pointer (not copied -- caller owns the data). */
     zx->rom = rom;
 
+    /* Horloge CPU nominale (Z4) : 3,5 MHz, 69888 T-states/frame. */
+    zx->cpu_hz = 3500000.0;
+    zx->tstates_per_frame = 69888;
+
     /* Initialize CPU and wire up callbacks. */
     z80_init(&zx->cpu);
     zx->cpu.mem_read = zx_mem_read;
@@ -461,6 +466,14 @@ void zx_init(ZXSpectrum *zx, const uint8_t *rom) {
 
     /* All keys released (active LOW: 0xFF = no keys pressed). */
     memset(zx->keyboard, 0xFF, sizeof(zx->keyboard));
+}
+
+void zx_set_cpu_hz(ZXSpectrum *zx, double hz) {
+    if (hz <= 0) return;
+    zx->cpu_hz = hz;
+    /* Frame réelle conservée (~50,08 Hz) : T-states/frame scalés. */
+    zx->tstates_per_frame =
+        (uint64_t)(69888.0 * hz / 3500000.0 + 0.5);
 }
 
 void zx_set_rom(ZXSpectrum *zx, const uint8_t *rom) {
@@ -475,17 +488,17 @@ void zx_set_rom(ZXSpectrum *zx, const uint8_t *rom) {
  * Sans AY attaché : aucune opération (comportement d'origine strict). */
 static void zx_ay_sync(ZXSpectrum *zx) {
     if (!zx->ay) return;
-    uint64_t now = (uint64_t)zx->frame_count * ZX_TSTATES_PER_FRAME +
+    uint64_t now = (uint64_t)zx->frame_count * zx->tstates_per_frame +
                    zx->frame_tstates;
     if (now > zx->ay_last_tstates) {
-        ay_advance(zx->ay, (double)(now - zx->ay_last_tstates) / ZX_CPU_HZ);
+        ay_advance(zx->ay, (double)(now - zx->ay_last_tstates) / zx->cpu_hz);
         zx->ay_last_tstates = now;
     }
 }
 
 void zx_attach_ay(ZXSpectrum *zx, struct AY *ay) {
     zx->ay = ay;
-    zx->ay_last_tstates = (uint64_t)zx->frame_count * ZX_TSTATES_PER_FRAME +
+    zx->ay_last_tstates = (uint64_t)zx->frame_count * zx->tstates_per_frame +
                           zx->frame_tstates;
 }
 
@@ -502,7 +515,11 @@ int zx_tick(ZXSpectrum *zx, int min_tstates) {
 
         /* Render scanlines as we cross them. */
         if (zx->framebuffer) {
-            int current_line = zx->frame_tstates / ZX_TSTATES_PER_LINE;
+            /* Scanlines scalées avec tstates_per_frame (Z4) ; à
+defaut 69888/312 = 224 = ZX_TSTATES_PER_LINE, identique. */
+            int current_line = (int)((uint64_t)zx->frame_tstates *
+                                     ZX_LINES_PER_FRAME /
+                                     zx->tstates_per_frame);
             while (zx->fb_next_line < current_line &&
                    zx->fb_next_line < ZX_LINES_PER_FRAME) {
                 zx_render_scanline_to_fb(zx, zx->fb_next_line);
@@ -513,7 +530,7 @@ int zx_tick(ZXSpectrum *zx, int min_tstates) {
         /* Check for frame boundary. Always return immediately so the
          * caller never misses a frame event, even if min_tstates
          * hasn't been reached yet. */
-        if (zx->frame_tstates >= ZX_TSTATES_PER_FRAME) {
+        if (zx->frame_tstates >= zx->tstates_per_frame) {
             /* Flush any remaining scanlines. */
             if (zx->framebuffer) {
                 while (zx->fb_next_line < ZX_LINES_PER_FRAME) {
@@ -526,7 +543,7 @@ int zx_tick(ZXSpectrum *zx, int min_tstates) {
             zx_render_audio(zx);
 
             /* Carry over excess T-states into the next frame. */
-            zx->frame_tstates -= ZX_TSTATES_PER_FRAME;
+            zx->frame_tstates -= (uint32_t)zx->tstates_per_frame;
             zx->frame_count++;
 
             /* Toggle FLASH state every 16 frames (~0.32s per phase). */

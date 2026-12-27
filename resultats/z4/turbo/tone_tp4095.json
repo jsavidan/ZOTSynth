@@ -1,0 +1,22 @@
+{
+  "name": "tone_tp4095",
+  "desc": "Ton canal A fixe, TP=4095 → fT = fA/(16·TP) = 26.7 Hz, vol 15",
+  "date_utc": "2026-12-27T14:53:25Z",
+  "fa_hz": 1750000.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 400.0,
+  "samples": 19200,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "tone_tp4095.pcm",
+  "pcm_sha256": "fe9445bce0ff5c689eabc58af74ddb7af607cb39e86dc772cb2045fb6190ce85",
+  "script_file": "scripts/dumps/tone_tp4095.txt",
+  "script_sha256": "8c63a983c8614367f7c10c53dc4778a6d8cc286165d4d19a808a6ceee4b1a874",
+  "command": "./aydump scripts/dumps/tone_tp4095.txt resultats/z4/turbo",
+  "fork_commit": "ee5c5f1957407ed6e18b7dc8c2095d097510548d",
+  "spa": false,
+  "cpu_hz": 56000000.0,
+  "tstates_per_frame": 1118208,
+  "uart": false,
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

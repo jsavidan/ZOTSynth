@@ -1,0 +1,10 @@
+# silence — replay de la trace stim (Z4, CPU parkée)
+# Référence : resultats/z2/dumps-z1-regen/silence.pcm
+# Trace : resultats/z2/dumps-z1-regen/stim/silence.stim.csv
+name silence
+desc replay stim de silence (Z4)
+load 0x8000
+duration_ms 50.0
+fa 1750000.0
+fs 48000.0
+replay resultats/z2/dumps-z1-regen/stim/silence.stim.csv
