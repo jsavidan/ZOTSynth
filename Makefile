@@ -15,8 +15,8 @@ ay_test: ay_test.c ay.c ay.h sha256.c sha256.h
 aydump: aydump.c ay.c ay.h spectrum.c spectrum.h z80.c z80.h rom.h sha256.c sha256.h
 	$(CC) $(CFLAGS) -o aydump aydump.c ay.c spectrum.c z80.c sha256.c $(LDFLAGS)
 
-spectrum_test: spectrum_test.c spectrum.c spectrum.h z80.c z80.h rom.h
-	$(CC) $(CFLAGS) -o spectrum_test spectrum_test.c spectrum.c z80.c $(LDFLAGS)
+spectrum_test: spectrum_test.c spectrum.c spectrum.h z80.c z80.h rom.h ay.c ay.h
+	$(CC) $(CFLAGS) -o spectrum_test spectrum_test.c spectrum.c z80.c ay.c $(LDFLAGS)
 
 cpm_test: cpm_test.c cpm.c cpm.h z80.c z80.h
 	$(CC) $(CFLAGS) -o cpm_test cpm_test.c cpm.c z80.c $(LDFLAGS)
@@ -27,8 +27,8 @@ cpmcon: cpmcon.c cpm.c cpm.h z80.c z80.h
 cpm_debug: cpm_debug.c cpm.c cpm.h z80.c z80.h
 	$(CC) $(CFLAGS) -o cpm_debug cpm_debug.c cpm.c z80.c $(LDFLAGS)
 
-zxsdl: zxsdl.c spectrum.c spectrum.h z80.c z80.h rom.h tzx.c tzx.h
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o zxsdl zxsdl.c spectrum.c z80.c tzx.c $(SDL_LIBS)
+zxsdl: zxsdl.c spectrum.c spectrum.h z80.c z80.h rom.h tzx.c tzx.h ay.c ay.h
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o zxsdl zxsdl.c spectrum.c z80.c tzx.c ay.c $(SDL_LIBS)
 
 test: z80_test spectrum_test cpm_test ay_test
 	./z80_test

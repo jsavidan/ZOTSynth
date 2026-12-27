@@ -35,7 +35,7 @@
 #include <string.h>
 #include <time.h>
 
-#define MAX_HEX 4096
+#define MAX_HEX 8192
 #define MAX_NAME 128
 #define MAX_DESC 512
 
@@ -60,25 +60,46 @@ static int parse_script(const char *path, char *name, size_t namesz,
                         char *desc, size_t descsz) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
-    char line[1024];
+    /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
+     * lignes hex de plusieurs kilos-octets. */
+    static char line[65536];
     *load_addr = 0x8000; *hexlen = 0; *duration_ms = 100;
     *fa = AY_DEFAULT_FA; *fs = 48000;
     name[0] = '\0'; desc[0] = '\0';
     while (fgets(line, sizeof(line), f)) {
+        size_t linelen = strlen(line);
+        if (linelen == sizeof(line) - 1 && line[linelen - 1] != '\n') {
+            fprintf(stderr, "aydump: ligne trop longue dans %s\n", path);
+            fclose(f);
+            return -1;
+        }
         char *p = line;
         while (*p == ' ' || *p == '\t') p++;
         if (*p == '#' || *p == '\n' || *p == '\0') continue;
-        char key[64], val[900];
-        if (sscanf(p, "%63s %899[^\n]", key, val) < 1) continue;
+        char key[64];
+        char *val = p;
+        /* isole la clé puis pointe val sur le reste de la ligne */
+        while (*val && *val != ' ' && *val != '\t' && *val != '\n') val++;
+        size_t keylen = (size_t)(val - p);
+        if (keylen >= sizeof(key)) keylen = sizeof(key) - 1;
+        memcpy(key, p, keylen);
+        key[keylen] = '\0';
+        while (*val == ' ' || *val == '\t') val++;
+        val[strcspn(val, "\r\n")] = '\0';   /* retire le fin de ligne */
         if (strcmp(key, "name") == 0) {
             snprintf(name, namesz, "%s", val);
         } else if (strcmp(key, "load") == 0) {
             *load_addr = (uint32_t)strtoul(val, NULL, 0);
         } else if (strcmp(key, "hex") == 0) {
-            char *tok = strtok(val, " \t");
+            char *tok = strtok(val, " \t\n");
             while (tok && *hexlen < MAX_HEX) {
                 hex[(*hexlen)++] = (uint8_t)strtoul(tok, NULL, 16);
-                tok = strtok(NULL, " \t");
+                tok = strtok(NULL, " \t\n");
+            }
+            if (tok) {
+                fprintf(stderr, "aydump: trop d'octets hex (max %d)\n", MAX_HEX);
+                fclose(f);
+                return -1;
             }
         } else if (strcmp(key, "duration_ms") == 0) {
             *duration_ms = strtod(val, NULL);

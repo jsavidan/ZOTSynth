@@ -1,0 +1,11 @@
+# tone_tp0253 — Ton canal A fixe, TP=253 → fT = fA/(16·TP) = 438.1 Hz, vol 15
+# Généré par scripts/gen_dump_scripts.py (ZOTSynth Z1).
+# Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
+# Attendu : signal carré entre 0 et 255 à 438.1 Hz (période 2.28 ms).
+name tone_tp0253
+desc Ton canal A fixe, TP=253 → fT = fA/(16·TP) = 438.1 Hz, vol 15
+load 0x8000
+duration_ms 100
+fa 1773450
+fs 48000
+hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3E ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 01 FD FF 3E 00 ED 79 01 FD BF 3E FD ED 79 01 FD FF 3E 01 ED 79 01 FD BF 3E 00 ED 79 18 FE

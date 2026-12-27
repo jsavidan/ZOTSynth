@@ -1,0 +1,11 @@
+# tone_tp0064 — Ton canal A fixe, TP=64 → fT = fA/(16·TP) = 1731.9 Hz, vol 15
+# Généré par scripts/gen_dump_scripts.py (ZOTSynth Z1).
+# Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
+# Attendu : signal carré entre 0 et 255 à 1731.9 Hz (période 0.58 ms).
+name tone_tp0064
+desc Ton canal A fixe, TP=64 → fT = fA/(16·TP) = 1731.9 Hz, vol 15
+load 0x8000
+duration_ms 50
+fa 1773450
+fs 48000
+hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3E ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 01 FD FF 3E 00 ED 79 01 FD BF 3E 40 ED 79 01 FD FF 3E 01 ED 79 01 FD BF 3E 00 ED 79 18 FE

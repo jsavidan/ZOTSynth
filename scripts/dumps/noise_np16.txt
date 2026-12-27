@@ -1,0 +1,11 @@
+# noise_np16 — Bruit canal A, NP=16, vol 15 — LFSR 17 bits, sortie = bit 0
+# Généré par scripts/gen_dump_scripts.py (ZOTSynth Z1).
+# Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
+# Attendu : PCM alterne 0 / 255 (table DAC[0] / DAC[31]) au rythme aléatoire du LFSR ; décalages à fA/(16·NP) ≈ 6927 Hz.
+name noise_np16
+desc Bruit canal A, NP=16, vol 15 — LFSR 17 bits, sortie = bit 0
+load 0x8000
+duration_ms 100
+fa 1773450
+fs 48000
+hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 01 ED 79 01 FD FF 3E 06 ED 79 01 FD BF 3E 10 ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 18 FE
