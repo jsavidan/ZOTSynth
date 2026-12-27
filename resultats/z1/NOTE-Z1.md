@@ -191,12 +191,17 @@ le bypass FPGA.
 
 ## 6. Suivi spec
 
-- La copie MNS de la spec (`/Volumes/Fichiers 2/MNS/specs/spa-8913-spec.md`)
-  est inchangée à ce jour (MD5 `50b590c176bcb2b5060ca8cb233de90a`, §6
-  identique à la lecture d'ouverture). Jérôme a annoncé une précision de
-  la section 6 (distinction analogique/fonctionnel) : **à propager dans
-  MNS/specs/ puis re-consigner le MD5 ici** quand elle sera faite.
-  L'arbitrage de session ci-dessus fait foi en attendant.
+- ~~La copie MNS de la spec est inchangée à ce jour (MD5
+  `50b590c176bcb2b5060ca8cb233de90a`)~~ — **MIS À JOUR le 27/12/2026
+  (action G4 de la session Z6)** : la spec a été amendée côté MNS
+  (précision §6 analogique/fonctionnel, §3bis polling serré
+  obligatoire + arbitrages A/B, §6ter claim sur le replay —
+  arbitrages A/B/C actés par Jérôme, commit MNS `8a0d091`).
+  **Nouveau MD5 : `0517ba23f499ae1d9f6cd4c2e5ce461b`**
+  (était `50b590c176bcb2b5060ca8cb233de90a`). Addendum associé :
+  `/Volumes/Fichiers 2/MNS/specs/ADR-T9-latence-drain.md`
+  (protocole T9 redéfini T9a-T9e). Les arbitrages de session
+  ci-dessus restent consignés dans cette NOTE pour l'historique.
 
 ## 7. Résultats d'exécution (27/12/2026, session Z1) — grille V1-V8
 

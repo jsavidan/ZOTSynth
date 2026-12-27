@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~16:45 (session Z5, terminée).
+Dernière mise à jour : 27/12/2026 ~17:00 (session Z6, terminée).
 
 ## État vrai
 
@@ -117,14 +117,39 @@ Dernière mise à jour : 27/12/2026 ~16:45 (session Z5, terminée).
   `resultats/z5/` (NOTE-Z5.md, dumps/ 5 vecteurs + memdumps, analyse,
   compte_cycles_boucle.txt, zexall-z5.log). Fil INBOX clos (2 échanges).
 
-## Prochain jalon (Z6 — candidats, à arbitrer)
+- **Z6 FAIT** (branche `z6`, poussée) : durcissement du pilote
+  instrument v2 → **v3** (`scripts/z6/pilote_v3.asm`, 616 o ;
+  arbitrage Jérôme « enchaine par le recommandé », interprétation
+  signalée). G1 budget : **pire cas charge 777 cycles = 222,0 µs**
+  (cible ≤ 800 atteinte, marge 30,6 % ; v2 : 981) — poll unique,
+  inlinages, routines optimisées ; G2 drain CMDFIFO conditionnel
+  (1 cmd en charge, 4 en idle — garde 4 max sous spec 1120) ;
+  G3 parseur **multi-canaux** (6 écritures exactes au vecteur
+  dédié) ; G4 MD5 spec re-consigné dans NOTE-Z1 §6
+  (`0517ba23f499ae1d9f6cd4c2e5ce461b`). Résultats (NOTE-Z6 §6,
+  analyse **30 contrôles / 1 échec documenté**) : non-régression
+  fonctionnelle complète (rx_lost=0, tx_bytes=43, 38 mappings
+  exacts) ; latences rafale : drain 4,90→**3,04 ms** (cible ≤ 3
+  manquée de 0,04 ms, consignée avec cause racine — service TX
+  d'écho entrelacé pendant le drain ; finding full-duplex écho &
+  option priorité cmd>TX transmis pour arbitrage), 1re arr.→1er
+  mapping 21,17 ms OK, dern. arr.→dern. 11,73 ms OK ; stress
+  rx_lost=22 identique v2 (passes ISR, hors scope). make test vert
+  (158/58/78/238/113), ZEXALL byte-identique, rejouabilité prouvée.
+  Preuves : `resultats/z6/` (NOTE-Z6.md, dumps/ 5 vecteurs,
+  analyse_dumps_z6.txt, compte_cycles_boucle_z6.txt, zexall-z6.log).
+
+## Prochain jalon (Z7 — candidats, à arbitrer)
 
 - **T10 mux MIDI_OUT** quand le drapeau « $18/$19 touché depuis
   reset » sera acté côté MNS en S3 (différé par arbitrage 27/12) ;
-- **Support diagnostic des écarts sim T1-T3 côté MNS** (S1b lance sa
-  sim après le build hardware s1-nc1 ; l'oracle fournit traces stim +
-  replay validés Z4 — S1b a accusé réception et validé le replay
-  27/27 le 27/12).
+- **Support diagnostic des écarts sim T1-T3 côté MNS** (S1b a
+  généré 27 stimulus .vhk + banc VHDL fiabilisé, commit MNS
+  `2207035` ; l'oracle fournit traces stim + replay validés Z4) ;
+- **Suite pilote v3** (finding Z6) : arbitrage priorité cmd > TX en
+  backlog CMDFIFO ; raccourcissement des passes ISR (plafonnement
+  de consommation par passe — trade-off documenté NOTE-Z6 §5) ;
+  cible T4 étalement drain ré-arbitrée (manquée de 0,04 ms en Z6).
 
 Points transmis à MNS/S2-S3 : finding Z2 « cohérence de phase des 3
 canaux TON » (le vecteur T7 oracle utilise l'enveloppe partagée
@@ -196,16 +221,21 @@ oracle prêts pour les comparaisons FPGA.
 ## Décisions en attente / arbitrages
 
 - **Précision spec §6 / §3bis / §6ter** : propagée côté MNS le 27/12
-  (spec amendée, MD5 `0517ba23…`, arbitrages A/B/C ci-dessus). Reste
-  côté ZOTSynth : re-consigner le nouveau MD5 dans
-  `resultats/z1/NOTE-Z1.md` §6 (action planifiée, reportée après Z5).
+  (spec amendée, MD5 `0517ba23f499ae1d9f6cd4c2e5ce461b`, arbitrages
+  A/B/C ci-dessus) et **re-consignée côté ZOTSynth en Z6 (G4)** dans
+  `resultats/z1/NOTE-Z1.md` §6.
 - **S2 (côté MNS)** : grille de tolérance chiffrée (max abs / RMS rel.)
   pour la comparaison filtrée oracle/FPGA — NOTE S2 (R1/R11) avant le
   premier build filtré.
 - **INT puce SPA** : étude séparée côté MNS, hors rév. B (arbitrage B) —
   ne rien implémenter côté oracle tant que la spec ne l'acte pas.
-- **Z6** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
+- **Z7** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
   « Prochain jalon » ci-dessus).
+- **Finding Z6 transmis pour arbitrage** : full-duplex écho à cadence
+  exacte non soutenable mono-thread à 3,5 MHz (coût d'itération 777
+  cycles → visites TXBUSY ~444 µs > 320 µs) ; option priorité
+  cmd > TX quand CMDFIFO en backlog ; cible T4 étalement drain
+  (≤ 3 ms) manquée de 0,04 ms en Z6 — à ré-arbitrer éventuellement.
 - **CoreMIDI** : plus tard ou jamais (Z3 = fichiers seulement).
 - **SSH GitHub** : enregistrer une clé pour rétablir le push SSH.
 
@@ -239,6 +269,7 @@ oracle prêts pour les comparaisons FPGA.
   116/116, `zexall-z4.log`). Runners : `scripts/run_turbo_z4.sh`,
   `scripts/gen_replay_scripts_z4.py`, `scripts/analyze_turbo_z4.py`,
   scripts replay générés `scripts/dumps-z4-replay/` (27).
+- Preuves Z6 : `resultats/z6/` (NOTE-Z6.md §6 résultats, `dumps/` 5 vecteurs + memdumps, `analyse_dumps_z6.txt` 30/31, `compte_cycles_boucle_z6.txt` 777/959, `zexall-z6.log`). Scripts : `scripts/z6/pilote_v3.asm`, `scripts/gen_dump_scripts_z6.py`, `scripts/run_dumps_z6.sh`, `scripts/analyze_dumps_z6.py`, `scripts/count_loop_cycles_z6.py`, `scripts/dumps-z6/`.
 - Preuves Z5 : `resultats/z5/` (NOTE-Z5.md §3 contrat FIFO + §3 bis
   amendement CMDFIFO + §8 résultats, `dumps/` 5 vecteurs + memdumps
   compteurs/RXFIFO/CMDFIFO, `analyse_dumps_z5.txt` 36/36,

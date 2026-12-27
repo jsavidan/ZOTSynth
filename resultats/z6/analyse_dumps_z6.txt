@@ -1,0 +1,23 @@
+=== F. analyse (grille T1-T8) ===
+=== T2 : budget (count_loop_cycles_z6.py, voir runner) ===
+  charge 777 cycles ≤ 800 (cible G1) ; idle garde 4 : 959 ≤ 1120
+
+=== T3 : z6_t9b_sature (non-régression fonctionnelle) ===
+
+=== T4 : latences rafale (G2) — références v2 : drain 4,90 ms, 1re arr.→1er map. 21,25 ms, dern. arr.→dern. map. 13,67 ms ===
+  1er mapping à 26.17 ms, dernier à 29.21 ms
+  étalement drain = 3.04 ms (cible ≤ 3, v2 : 4,90)
+  1re arrivée→1er mapping = 21.17 ms (cible ≤ 24 = 20 + passe ISR, v2 : 21,25)
+  dernière arrivée→dernier mapping = 11.73 ms (cible ≤ 12, v2 : 13,67)
+FAIL T4: étalement drain ≤ 3 ms (mesuré 3.04)
+
+=== Références : z6_t9c_mapping / z6_t9d_running ===
+
+=== T5 : z6_t9e_multichan (G3) ===
+
+=== T6 : z6_stress_soutenu (référence v2 : rx_lost=22) ===
+  rx_bytes=100 rx_lost=22 tx_bytes=81 push=78 pop=78 isr_cnt=3 cmd=12/12
+  rx_lost v3 = 22 (v2 = 22) — cause racine (passes ISR) non adressée en Z6, documenté NOTE-Z6 §5
+
+---
+Total: 30 contrôles, 1 échecs

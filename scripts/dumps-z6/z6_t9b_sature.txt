@@ -1,0 +1,336 @@
+# z6_t9b_sature — T3/T4 — même vecteur temporel que z5_t9b_sature (40 octets @320 µs) avec le pilote v3 : non-régression fonctionnelle + latences rafale (drain CMDFIFO conditionnel G2)
+# Généré par scripts/gen_dump_scripts_z6.py (ZOTSynth Z6).
+# Programme : scripts/z6/pilote_v3.asm assemblé par
+# scripts/z80asm.py (durcissement du v2 validé, NOTE-Z6).
+# Listing de l'assembleur :
+#   8000  F3                   start:  di
+#   8001  31 00 F0             ld sp,0xF000
+#   8004  3E 16                detect: ld a,0x16
+#   8006  CD 4D 82             call rd_reg
+#   8009  FE 89                cp 0x89
+#   800B  20 F7                jr nz,detect
+#   800D  3E 10                ld a,0x10
+#   800F  1E 00                ld e,0x00
+#   8011  CD 58 82             call wr_reg               ; CONFIG = LP
+#   8014  3E 11                ld a,0x11
+#   8016  1E 40                ld e,64
+#   8018  CD 58 82             call wr_reg               ; CUTOFF = 64
+#   801B  3E 12                ld a,0x12
+#   801D  1E 04                ld e,4
+#   801F  CD 58 82             call wr_reg               ; RESONANCE = 4
+#   8022  3E 13                ld a,0x13
+#   8024  1E 40                ld e,64
+#   8026  CD 58 82             call wr_reg               ; VOLUME = 64
+#   8029  AF                   xor a
+#   802A  32 40 F1             ld (rx_head),a
+#   802D  32 41 F1             ld (rx_tail),a
+#   8030  32 48 F1             ld (tx_tail),a
+#   8033  32 80 F4             ld (cmd_head),a
+#   8036  32 81 F4             ld (cmd_tail),a
+#   8039  32 46 F1             ld (rx_ovf),a
+#   803C  32 49 F1             ld (tx_ovf),a
+#   803F  32 82 F4             ld (cmd_ovf),a
+#   8042  32 4C F1             ld (parse_status),a
+#   8045  32 4D F1             ld (parse_rem),a
+#   8048  32 83 F4             ld (last_status),a
+#   804B  21 00 00             ld hl,0
+#   804E  22 42 F1             ld (push_cnt),hl
+#   8051  22 44 F1             ld (pop_cnt),hl
+#   8054  22 4A F1             ld (isr_cnt),hl
+#   8057  3E F0                ld a,0xF0
+#   8059  ED 47                ld i,a
+#   805B  21 70 81             ld hl,isr
+#   805E  22 FF F0             ld (0xF0FF),hl
+#   8061  ED 5E                im 2
+#   8063  21 00 F3             ld hl,tx_data
+#   8066  36 90                ld (hl),0x90
+#   8068  23                   inc hl
+#   8069  36 3C                ld (hl),0x3C
+#   806B  23                   inc hl
+#   806C  36 40                ld (hl),0x40
+#   806E  3E 03                ld a,3
+#   8070  32 47 F1             ld (tx_head),a
+#   8073  01 FD FF             ld bc,0xFFFD
+#   8076  FB                   ei
+#   8077  3E 19                ld a,0x19               ; poll inliné (G1)
+#   8079  ED 79                out (c),a               ; select MSTATUS
+#   807B  ED 78                in a,(c)                ; A = status
+#   807D  32 83 F4             ld (last_status),a      ; sauver
+#   8080  E6 01                and 0x01                ; RXRDY ?
+#   8082  28 03                jr z,loop_no_rx
+#   8084  CD C0 80             call rx_drain           ; RX servi (prioritaire, buffer puce 1 o)
+#   8087  3A 83 F4             ld a,(last_status)
+#   808A  E6 02                and 0x02                ; TXBUSY ?
+#   808C  20 04                jr nz,loop_no_tx
+#   808E  CD 21 81             call tx_try_pop         ; TX servi si TXFIFO non vide → A = 1/0
+#   8091  57                   ld d,a                  ; D = tx_served (lu plus bas, chemin TXBUSY=0)
+#   8092  3A 83 F4             ld a,(last_status)
+#   8095  E6 01                and 0x01                ; RXRDY ?
+#   8097  20 22                jr nz,loop_cmd_one      ; RX servi → charge (1 cmd max)
+#   8099  3A 83 F4             ld a,(last_status)
+#   809C  E6 02                and 0x02                ; TXBUSY ?
+#   809E  20 04                jr nz,loop_idle         ; TX en cours, rien à transporter → idle
+#   80A0  7A                   ld a,d                  ; D = tx_served (TXBUSY=0 : tx_try_pop a tourné)
+#   80A1  B7                   or a
+#   80A2  20 17                jr nz,loop_cmd_one      ; TX servi → charge
+#   80A4  CD 47 81             call cmd_apply          ; A = 1 si appliqué, 0 si vide
+#   80A7  B7                   or a
+#   80A8  28 0F                jr z,loop_end
+#   80AA  CD 47 81             call cmd_apply
+#   80AD  B7                   or a
+#   80AE  28 09                jr z,loop_end
+#   80B0  CD 47 81             call cmd_apply
+#   80B3  B7                   or a
+#   80B4  28 03                jr z,loop_end
+#   80B6  CD 47 81             call cmd_apply
+#   80B9  18 BC                jr loop
+#   80BB  CD 47 81             call cmd_apply          ; 1 commande max en charge
+#   80BE  18 B7                jr loop
+#   80C0  3E 18                ld a,0x18               ; lecture $18 inlinée
+#   80C2  ED 79                out (c),a
+#   80C4  ED 78                in a,(c)                ; A = octet (efface RXRDY)
+#   80C6  5F                   ld e,a                  ; E = octet
+#   80C7  3A 40 F1             ld a,(rx_head)          ; head (1 seule lecture)
+#   80CA  6F                   ld l,a
+#   80CB  26 F2                ld h,0xF2               ; HL = &rx_data[head]
+#   80CD  3C                   inc a
+#   80CE  E6 3F                and 0x3F                ; A = next
+#   80D0  57                   ld d,a                  ; D = next
+#   80D1  3A 41 F1             ld a,(rx_tail)
+#   80D4  BA                   cp d                    ; plein ssi next == tail (F3)
+#   80D5  28 24                jr z,rx_drain_ovf
+#   80D7  7B                   ld a,e
+#   80D8  77                   ld (hl),a               ; store RXFIFO
+#   80D9  7A                   ld a,d
+#   80DA  32 40 F1             ld (rx_head),a          ; head = next
+#   80DD  2A 42 F1             ld hl,(push_cnt)        ; push_cnt++ (16 bits, preuve)
+#   80E0  23                   inc hl
+#   80E1  22 42 F1             ld (push_cnt),hl
+#   80E4  3A 47 F1             ld a,(tx_head)          ; head (1 seule lecture)
+#   80E7  6F                   ld l,a
+#   80E8  26 F3                ld h,0xF3               ; HL = &tx_data[head]
+#   80EA  3C                   inc a
+#   80EB  E6 3F                and 0x3F
+#   80ED  57                   ld d,a                  ; D = next
+#   80EE  3A 48 F1             ld a,(tx_tail)
+#   80F1  BA                   cp d
+#   80F2  28 25                jr z,rx_drain_txovf
+#   80F4  7B                   ld a,e
+#   80F5  77                   ld (hl),a               ; store TXFIFO (écho)
+#   80F6  7A                   ld a,d
+#   80F7  32 47 F1             ld (tx_head),a          ; head = next
+#   80FA  C9                   ret
+#   80FB  3A 46 F1             ld a,(rx_ovf)
+#   80FE  3C                   inc a
+#   80FF  32 46 F1             ld (rx_ovf),a
+#   8102  3A 47 F1             ld a,(tx_head)
+#   8105  6F                   ld l,a
+#   8106  26 F3                ld h,0xF3
+#   8108  3C                   inc a
+#   8109  E6 3F                and 0x3F
+#   810B  57                   ld d,a
+#   810C  3A 48 F1             ld a,(tx_tail)
+#   810F  BA                   cp d
+#   8110  28 07                jr z,rx_drain_txovf
+#   8112  7B                   ld a,e
+#   8113  77                   ld (hl),a
+#   8114  7A                   ld a,d
+#   8115  32 47 F1             ld (tx_head),a
+#   8118  C9                   ret
+#   8119  3A 49 F1             ld a,(tx_ovf)
+#   811C  3C                   inc a
+#   811D  32 49 F1             ld (tx_ovf),a
+#   8120  C9                   ret
+#   8121  3A 47 F1             ld a,(tx_head)
+#   8124  57                   ld d,a                  ; D = head
+#   8125  3A 48 F1             ld a,(tx_tail)          ; tail (1 seule lecture)
+#   8128  BA                   cp d                    ; vide ssi head == tail
+#   8129  28 1A                jr z,tx_empty
+#   812B  6F                   ld l,a
+#   812C  26 F3                ld h,0xF3               ; HL = &tx_data[tail]
+#   812E  5E                   ld e,(hl)               ; E = octet à émettre
+#   812F  3C                   inc a
+#   8130  E6 3F                and 0x3F
+#   8132  32 48 F1             ld (tx_tail),a          ; tail = next
+#   8135  3E 18                ld a,0x18               ; select MDATA
+#   8137  ED 79                out (c),a
+#   8139  01 FD BF             ld bc,0xBFFD
+#   813C  7B                   ld a,e                  ; octet (E préservé)
+#   813D  ED 79                out (c),a               ; écrire → TX démarre
+#   813F  01 FD FF             ld bc,0xFFFD            ; restaurer bc
+#   8142  3E 01                ld a,1                  ; retour : émis
+#   8144  C9                   ret
+#   8145  AF                   xor a                   ; retour : rien émis
+#   8146  C9                   ret
+#   8147  3A 80 F4             ld a,(cmd_head)
+#   814A  57                   ld d,a                  ; D = head (test vide)
+#   814B  3A 81 F4             ld a,(cmd_tail)         ; tail (1 seule lecture)
+#   814E  BA                   cp d
+#   814F  28 1D                jr z,cmd_none           ; vide
+#   8151  87                   add a,a                 ; A = 2*tail
+#   8152  6F                   ld l,a
+#   8153  26 F4                ld h,0xF4               ; HL = &cmd_data[tail]
+#   8155  CB 3F                srl a                   ; A = tail (était 2*tail)
+#   8157  3C                   inc a
+#   8158  E6 3F                and 0x3F
+#   815A  32 81 F4             ld (cmd_tail),a         ; tail = next (AVANT de charger reg/val)
+#   815D  7E                   ld a,(hl)               ; A = reg (à +0)
+#   815E  23                   inc hl
+#   815F  5E                   ld e,(hl)               ; E = val (à +1)
+#   8160  ED 79                out (c),a               ; select reg (bc=0xFFFD)
+#   8162  01 FD BF             ld bc,0xBFFD
+#   8165  7B                   ld a,e                  ; val
+#   8166  ED 79                out (c),a               ; écrit registre
+#   8168  01 FD FF             ld bc,0xFFFD            ; restaurer bc
+#   816B  3E 01                ld a,1                  ; retour : appliqué
+#   816D  C9                   ret
+#   816E  AF                   xor a                   ; retour : vide
+#   816F  C9                   ret
+#   8170  F5                   isr:    push af
+#   8171  C5                   push bc
+#   8172  D5                   push de
+#   8173  E5                   push hl
+#   8174  2A 4A F1             ld hl,(isr_cnt)
+#   8177  23                   inc hl
+#   8178  22 4A F1             ld (isr_cnt),hl
+#   817B  3A 40 F1             ld a,(rx_head)
+#   817E  57                   ld d,a
+#   817F  3A 41 F1             ld a,(rx_tail)
+#   8182  BA                   cp d
+#   8183  28 1B                jr z,isr_done
+#   8185  26 F2                ld h,0xF2
+#   8187  6F                   ld l,a
+#   8188  7E                   ld a,(hl)               ; A = octet
+#   8189  5F                   ld e,a
+#   818A  3A 41 F1             ld a,(rx_tail)
+#   818D  3C                   inc a
+#   818E  E6 3F                and 0x3F
+#   8190  32 41 F1             ld (rx_tail),a
+#   8193  2A 44 F1             ld hl,(pop_cnt)
+#   8196  23                   inc hl
+#   8197  22 44 F1             ld (pop_cnt),hl
+#   819A  7B                   ld a,e
+#   819B  CD A7 81             call midi_parse
+#   819E  18 DB                jr isr_loop
+#   81A0  E1                   pop hl
+#   81A1  D1                   pop de
+#   81A2  C1                   pop bc
+#   81A3  F1                   pop af
+#   81A4  FB                   ei
+#   81A5  ED 4D                reti
+#   81A7  FE 80                cp 0x80
+#   81A9  38 16                jr c,mp_data
+#   81AB  32 4C F1             ld (parse_status),a       ; running status = ce status
+#   81AE  FE F0                cp 0xF0
+#   81B0  28 07                jr z,mp_sys
+#   81B2  CD 10 82             call mp_setlen
+#   81B5  32 4D F1             ld (parse_rem),a
+#   81B8  C9                   ret
+#   81B9  AF                   xor a
+#   81BA  32 4C F1             ld (parse_status),a
+#   81BD  32 4D F1             ld (parse_rem),a
+#   81C0  C9                   ret
+#   81C1  57                   ld d,a                    ; D = data byte courant
+#   81C2  3A 4D F1             ld a,(parse_rem)
+#   81C5  B7                   or a
+#   81C6  20 0C                jr nz,mp_indata
+#   81C8  3A 4C F1             ld a,(parse_status)
+#   81CB  B7                   or a
+#   81CC  28 41                jr z,mp_ignore
+#   81CE  CD 10 82             call mp_setlen            ; running status → nouveau message
+#   81D1  32 4D F1             ld (parse_rem),a
+#   81D4  3A 4D F1             ld a,(parse_rem)
+#   81D7  3D                   dec a
+#   81D8  32 4D F1             ld (parse_rem),a
+#   81DB  28 05                jr z,mp_last
+#   81DD  7A                   ld a,d
+#   81DE  32 4E F1             ld (parse_d1),a
+#   81E1  C9                   ret
+#   81E2  3A 4C F1             ld a,(parse_status)
+#   81E5  E6 F0                and 0xF0                  ; G3 : nibble haut → tous canaux
+#   81E7  FE 90                cp 0x90                   ; Note On (tout canal) ?
+#   81E9  28 05                jr z,mp_noteon
+#   81EB  FE 80                cp 0x80                   ; Note Off (tout canal) ?
+#   81ED  28 18                jr z,mp_noteoff
+#   81EF  C9                   ret                       ; autre message → ignoré (parsé)
+#   81F0  7A                   ld a,d
+#   81F1  32 4F F1             ld (mp_vel),a
+#   81F4  3A 4E F1             ld a,(parse_d1)
+#   81F7  5F                   ld e,a                    ; E = note
+#   81F8  16 11                ld d,0x11                 ; D = CUTOFF
+#   81FA  CD 27 82             call cmd_push             ; pousse (CUTOFF, note)
+#   81FD  3A 4F F1             ld a,(mp_vel)
+#   8200  5F                   ld e,a                    ; E = vélocité
+#   8201  16 13                ld d,0x13                 ; D = VOLUME
+#   8203  CD 27 82             call cmd_push             ; pousse (VOLUME, vélocité)
+#   8206  C9                   ret
+#   8207  1E 00                ld e,0
+#   8209  16 13                ld d,0x13
+#   820B  CD 27 82             call cmd_push             ; pousse (VOLUME, 0)
+#   820E  C9                   ret
+#   820F  C9                   ret
+#   8210  5F                   ld e,a
+#   8211  E6 F0                and 0xF0
+#   8213  FE C0                cp 0xC0
+#   8215  28 0B                jr z,msl_1
+#   8217  FE D0                cp 0xD0
+#   8219  28 07                jr z,msl_1
+#   821B  FE F0                cp 0xF0
+#   821D  28 06                jr z,msl_0
+#   821F  3E 02                ld a,2
+#   8221  C9                   ret
+#   8222  3E 01                ld a,1
+#   8224  C9                   ret
+#   8225  AF                   xor a
+#   8226  C9                   ret
+#   8227  3A 80 F4             ld a,(cmd_head)
+#   822A  3C                   inc a
+#   822B  E6 3F                and 0x3F
+#   822D  47                   ld b,a
+#   822E  3A 81 F4             ld a,(cmd_tail)
+#   8231  B8                   cp b
+#   8232  28 11                jr z,cmd_push_ovf
+#   8234  3A 80 F4             ld a,(cmd_head)
+#   8237  87                   add a,a
+#   8238  26 F4                ld h,0xF4
+#   823A  6F                   ld l,a
+#   823B  7A                   ld a,d
+#   823C  77                   ld (hl),a
+#   823D  23                   inc hl
+#   823E  7B                   ld a,e
+#   823F  77                   ld (hl),a
+#   8240  78                   ld a,b
+#   8241  32 80 F4             ld (cmd_head),a
+#   8244  C9                   ret
+#   8245  3A 82 F4             ld a,(cmd_ovf)
+#   8248  3C                   inc a
+#   8249  32 82 F4             ld (cmd_ovf),a
+#   824C  C9                   ret
+#   824D  01 FD FF             rd_reg: ld bc,0xFFFD
+#   8250  ED 79                out (c),a
+#   8252  01 FD FF             ld bc,0xFFFD
+#   8255  ED 78                in a,(c)
+#   8257  C9                   ret
+#   8258  01 FD FF             wr_reg: ld bc,0xFFFD
+#   825B  ED 79                out (c),a
+#   825D  01 FD BF             ld bc,0xBFFD
+#   8260  7B                   ld a,e
+#   8261  ED 79                out (c),a
+#   8263  01 FD FF             ld bc,0xFFFD
+#   8266  C9                   ret
+# Attendu : rx_lost=0, tx_bytes=43, push=pop=40, isr_cnt>=2, ovf nuls, RXFIFO==flux, 38 mappings aux valeurs exactes, TX 320 µs ; drain CMDFIFO étalé ≤ 3 ms ( garde 4), 1re arrivée→1er mapping ≤ 20 ms + passe ISR, dernière arrivée→dernier mapping ≤ 12 ms.
+name z6_t9b_sature
+desc T3/T4 — même vecteur temporel que z5_t9b_sature (40 octets @320 µs) avec le pilote v3 : non-régression fonctionnelle + latences rafale (drain CMDFIFO conditionnel G2)
+load 0x8000
+duration_ms 40
+fa 1750000
+fs 48000
+spa 1
+rxfile scripts/dumps-z6/rx/saturation.mid
+txfile z6_t9b_sature.mid
+rxdelay_ms 5
+rxgap_us 320
+memdump 0xF140 16 z6_t9b_sature.mem
+memdump 0xF480 4 z6_t9b_sature_cmd.mem
+memdump 0xF200 64 z6_t9b_sature_rxfifo.mem
+hex F3 31 00 F0 3E 16 CD 4D 82 FE 89 20 F7 3E 10 1E 00 CD 58 82 3E 11 1E 40 CD 58 82 3E 12 1E 04 CD 58 82 3E 13 1E 40 CD 58 82 AF 32 40 F1 32 41 F1 32 48 F1 32 80 F4 32 81 F4 32 46 F1 32 49 F1 32 82 F4 32 4C F1 32 4D F1 32 83 F4 21 00 00 22 42 F1 22 44 F1 22 4A F1 3E F0 ED 47 21 70 81 22 FF F0 ED 5E 21 00 F3 36 90 23 36 3C 23 36 40 3E 03 32 47 F1 01 FD FF FB 3E 19 ED 79 ED 78 32 83 F4 E6 01 28 03 CD C0 80 3A 83 F4 E6 02 20 04 CD 21 81 57 3A 83 F4 E6 01 20 22 3A 83 F4 E6 02 20 04 7A B7 20 17 CD 47 81 B7 28 0F CD 47 81 B7 28 09 CD 47 81 B7 28 03 CD 47 81 18 BC CD 47 81 18 B7 3E 18 ED 79 ED 78 5F 3A 40 F1 6F 26 F2 3C E6 3F 57 3A 41 F1 BA 28 24 7B 77 7A 32 40 F1 2A 42 F1 23 22 42 F1 3A 47 F1 6F 26 F3 3C E6 3F 57 3A 48 F1 BA 28 25 7B 77 7A 32 47 F1 C9 3A 46 F1 3C 32 46 F1 3A 47 F1 6F 26 F3 3C E6 3F 57 3A 48 F1 BA 28 07 7B 77 7A 32 47 F1 C9 3A 49 F1 3C 32 49 F1 C9 3A 47 F1 57 3A 48 F1 BA 28 1A 6F 26 F3 5E 3C E6 3F 32 48 F1 3E 18 ED 79 01 FD BF 7B ED 79 01 FD FF 3E 01 C9 AF C9 3A 80 F4 57 3A 81 F4 BA 28 1D 87 6F 26 F4 CB 3F 3C E6 3F 32 81 F4 7E 23 5E ED 79 01 FD BF 7B ED 79 01 FD FF 3E 01 C9 AF C9 F5 C5 D5 E5 2A 4A F1 23 22 4A F1 3A 40 F1 57 3A 41 F1 BA 28 1B 26 F2 6F 7E 5F 3A 41 F1 3C E6 3F 32 41 F1 2A 44 F1 23 22 44 F1 7B CD A7 81 18 DB E1 D1 C1 F1 FB ED 4D FE 80 38 16 32 4C F1 FE F0 28 07 CD 10 82 32 4D F1 C9 AF 32 4C F1 32 4D F1 C9 57 3A 4D F1 B7 20 0C 3A 4C F1 B7 28 41 CD 10 82 32 4D F1 3A 4D F1 3D 32 4D F1 28 05 7A 32 4E F1 C9 3A 4C F1 E6 F0 FE 90 28 05 FE 80 28 18 C9 7A 32 4F F1 3A 4E F1 5F 16 11 CD 27 82 3A 4F F1 5F 16 13 CD 27 82 C9 1E 00 16 13 CD 27 82 C9 C9 5F E6 F0 FE C0 28 0B FE D0 28 07 FE F0 28 06 3E 02 C9 3E 01 C9 AF C9 3A 80 F4 3C E6 3F 47 3A 81 F4 B8 28 11 3A 80 F4 87 26 F4 6F 7A 77 23 7B 77 78 32 80 F4 C9 3A 82 F4 3C 32 82 F4 C9 01 FD FF ED 79 01 FD FF ED 78 C9 01 FD FF ED 79 01 FD BF 7B ED 79 01 FD FF C9

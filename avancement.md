@@ -489,3 +489,59 @@ T1-T8 pré-enregistrée).
 hors mémoire contendue) ; pertes en saturation soutenue pendant les
 passes ISR (22/100 mesuré) ; parseur MIDI sous-ensemble documenté ;
 latence mapping en rafale saturée jusqu'à ~21-24 ms.
+
+## Session Z6 — 27/12/2026 (branche `z6`) — durcissement du pilote instrument v2 → v3
+
+**Arbitrage Jérôme (27/12)** : « enchaine Z6 par le recommandé » —
+interprétation retenue et signalée : durcissement du pilote v2
+(T10 bloqué sur drapeau S3, support S1b réactif, MD5 plié en G4).
+NOTE préalable R1 : `resultats/z6/NOTE-Z6.md` (mesures de référence
+de l'existant, objectifs G1-G4, grille T1-T8 pré-enregistrée avec
+cibles dérivées documentées).
+
+**Implémentation** : `scripts/z6/pilote_v3.asm` (616 octets) —
+- G1 budget : poll unique sauvé en RAM, poll/lecture $18 inlinés,
+  rx_push/tx_push inlinés dans rx_drain (init écrit la trame de
+  démarrage directement en TXFIFO), tx_try_pop sans push/pop,
+  cmd_apply à wr_reg inliné, décision idle/charge simplifiée ;
+- G2 latence rafale : drain CMDFIFO conditionnel — 1 cmd en charge,
+  jusqu'à 4 en idle (garde 4 = max sous le budget spec 1120) ;
+  idle = RXRDY=0 ET (TXBUSY=1 OU TX non servi, retour A=1/0 de
+  tx_try_pop) ;
+- G3 parseur multi-canaux (0x9n/0x8n, dernière note gagne) ;
+- G4 : MD5 spec amendé (`0517ba23f499ae1d9f6cd4c2e5ce461b`)
+  re-consigné dans `resultats/z1/NOTE-Z1.md` §6.
+- 5 vecteurs `scripts/dumps-z6/` (dont nouveau multichan) + runner
+  `scripts/run_dumps_z6.sh` + analyse `scripts/analyze_dumps_z6.py`
+  + comptage `scripts/count_loop_cycles_z6.py`.
+
+**Vérifications (grille T1-T8, NOTE-Z6 §6)** : analyse **30 contrôles,
+1 échec documenté** ;
+- **T2 OK** : pire cas charge **777 cycles = 222,0 µs ≤ 800** (cible
+  G1 atteinte, marge 30,6 % ; v2 : 981) ; idle garde 4 = 959 ≤ 1120
+  (garde 5 = 1180 exclue) ;
+- **T3 OK** : non-régression fonctionnelle complète (rx_lost=0,
+  tx_bytes=43, 38 mappings exacts, RXFIFO==flux, TX 320,000 µs) —
+  H1 (poll unique) vérifiée empiriquement ;
+- **T4 partiel — 1 critère manqué sur 3, consigné honnêtement**
+  (cible pré-enregistrée non déplacée) : étalement drain **3,04 ms**
+  vs cible ≤ 3 ms (manqué de 0,04 ms ; v2 : 4,90 ms, −38 %) ;
+  1re arrivée→1er mapping 21,17 ms ≤ 24 OK ; dernière arrivée→
+  dernier mapping 11,73 ms ≤ 12 OK (v2 : 13,67). Cause racine
+  mesurée : les écritures TX d'écho continuent jusqu'à 28,15 ms
+  pendant la fenêtre de drain (itérations charge) — retard TX
+  inhérent au coût d'itération (777 cycles = 222 µs → visites
+  TXBUSY tous les ~444 µs > 320 µs). **Finding transmis** :
+  full-duplex écho à cadence exacte non soutenable mono-thread à
+  3,5 MHz ; option d'arbitrage : priorité cmd > TX en backlog ;
+- **T5 OK** : multi-canaux — 6 écritures exactes (3C/40, 40/41,
+  43/42), CMDFIFO 6/6 ;
+- **T6 OK (mesure)** : stress rx_lost=**22**, identique au v2
+  (cause racine passes ISR non adressée, NOTE §5) ;
+- **T7 OK** : rejouabilité (double run, manifeste stable) ;
+- **T1 OK** : manifestes Z1-Z5 identiques à HEAD, make test vert
+  (158/58/78/238/113), ZEXALL byte-identique, build 0 warning.
+
+**Bugs trouvés et corrigés (consignés NOTE-Z6 §6)** : `ei` oublié
+avant la boucle v3 initial (isr_cnt=0, rx_ovf=37) ; définition
+d'idle initiale trop stricte (TXBUSY=0 + TXFIFO vide classé charge).
