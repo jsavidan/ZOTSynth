@@ -187,6 +187,15 @@ Dernière mise à jour : 27/12/2026 ~21:15 (session Z9, terminée).
   (`2026-12-27-info-zotsynth-z9-contre-verif-lag1.md`) avec suggestion
   du test à −256 cycles. Preuves : `resultats/z9/` (NOTE-Z9.md,
   diag_lag1_oracle_env_shape_00.txt, erreur_accumulation_flottant.txt).
+- **Z9 clos côté MNS (réponse S1b 27/12 ~21:15)** : contre-vérification
+  acceptée, cause infirmée par S1b lui-même (artefact de
+  sous-échantillonnage 48 kHz), cause corrigée propagée spec §6ter +
+  CONVENTIONS.md §7, test −256 cycles non suivi (arbitrage « aucun
+  changement de code »), **point clos**. Chapitre LAG1 clos des deux
+  côtés. Note : l'addendum du thread Z7 (19:30) contient encore
+  l'attribution « gigue flottante » + note « réouverture oracle temps
+  entier sur déclencheur S2 » — supersédés par la réponse Z9 ;
+  nettoyage éventuel côté MNS.
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

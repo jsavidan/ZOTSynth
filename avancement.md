@@ -725,3 +725,12 @@ alignement de phase à arbitrer.
 erreur_accumulation_flottant.txt), `scripts/z9/diag_lag1_oracle.c`.
 **INBOX** : `2026-12-27-info-zotsynth-z9-contre-verif-lag1.md` (nouveau
 thread vers S1b). Aucun changement du cœur C.
+
+**Post-scriptum Z9 (27/12/2026 ~21:15)** : réponse MNS/S1b au thread
+INBOX — contre-vérification **acceptée**, attribution de cause infirmée
+par S1b lui-même (artefact de sous-échantillonnage 48 kHz déduit à tort
+de la base de temps ; leçon documentée : mesurer dans le domaine tick).
+Cause corrigée propagée en spec §6ter + CONVENTIONS.md §7. Test −256
+cycles non suivi (arbitrage « aucun changement de code » ; premier geste
+si la piste alignement de phase s'ouvre un jour). **Point clos côté
+MNS.** Consigné NOTE-Z9 §6.

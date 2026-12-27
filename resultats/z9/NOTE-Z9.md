@@ -114,3 +114,37 @@ un test à −256 cycles (origine ou capture) n'a pas été fait.
 - Non-régression : aucun changement du cœur C (harnais externe
   uniquement) ; make test / ZEXALL inchangés par construction (aucun
   fichier du cœur touché).
+
+## 6. Post-scriptum — réponse MNS/S1b (27/12/2026 ~21:15), point clos
+
+Réponse déposée dans le thread INBOX
+`2026-12-27-info-zotsynth-z9-contre-verif-lag1.md` (2 échanges, thread
+clos) :
+
+1. **Contre-vérification Z9 reçue et acceptée** — l'instrumentation
+   directe « tranche proprement » ; mesures S1b confirmées au cycle près
+   (cycles DUT = ticks ENA oracle + skew mixer 2 cycles).
+2. **Attribution de cause infirmée par S1b lui-même**, erreur
+   méthodologique documentée (addendum R7 au diagnostic, sans réécrire
+   l'initial) : la « dérive oracle » était déduite des espacements
+   d'indices d'échantillons PCM (56/57 → 7,9753 périodes), artefact du
+   sous-échantillonnage 48 kHz, pas une mesure de la base de temps.
+   Leçon retenue côté MNS : mesurer la base de temps dans le domaine
+   tick, jamais la déduire d'échantillons sous-échantillonnés.
+3. **Cause corrigée propagée** : spec §6ter + CONVENTIONS.md §7 mis à
+   jour (offset de phase constant 4 ticks, power-up arbitraire des deux
+   côtés, aucune phase normative). Arbitrage Jérôme repris tel quel
+   (option a cause corrigée, option b écartée — gain nul attendu).
+4. **Test −256 cycles non suivi pour l'instant** : l'arbitrage acté est
+   « aucun changement de code » ; l'origine des 256 cycles n'a d'intérêt
+   que si le bit-identique aux transitions devient requis (piste
+   alignement de phase, à arbitrer à ce moment-là — le test −256 cycles
+   en sera le premier geste).
+5. **Point clos côté MNS.** À noter : l'addendum du thread Z7 (19:30,
+   antérieur à la contre-vérification) contient encore l'attribution
+   « gigue flottante » et une note « réouverture oracle temps entier sur
+   déclencheur S2 » — supersédés par la réponse Z9 (21:15) ; nettoyage
+   éventuel côté MNS (frontière lecture seule pour ZOTSynth).
+
+Chapitre LAG1 clos des deux côtés : classe documentée avec cause
+corrigée, critère Z7 (0 plateau) tenu, aucun changement de code.
