@@ -69,17 +69,56 @@ static void on_sample_filt(void *ctx, int32_t y) {
     b->data[b->count++] = y;
 }
 
+/* Z12 : dump du mix AY par tick (drapeau ZOTSYNTH_MIXDUMP=<chemin>).
+ * u16le, une valeur par pas de tick AY (tick 0 = premier pas de filtre,
+ * t=0) ; mix = ay_mix() post-update = entrée x exacte du pas k. */
+static FILE *g_xin = NULL;
+static int g_mixdump = 0;
+typedef struct {
+    uint64_t sample_idx;   /* index reglog (échantillons 48 kHz émis) */
+    uint8_t index, value;
+    uint64_t tick_effect;  /* premier pas de filtre voyant l'écriture */
+} XinWrite;
+static XinWrite *g_xw = NULL;
+static size_t g_xw_n = 0, g_xw_cap = 0;
+
+static void on_tick_xin(void *ctx, uint64_t tick_index, uint16_t mix) {
+    (void)ctx; (void)tick_index;
+    if (g_xin) {
+        uint8_t lo = (uint8_t)(mix & 0xFF);
+        uint8_t hi = (uint8_t)(mix >> 8);
+        fwrite(&lo, 1, 1, g_xin);
+        fwrite(&hi, 1, 1, g_xin);
+    }
+}
+
 /* Reglog (Z2) : trace des accès registres étendus/hors carte, indexée par
  * le nombre d'échantillons déjà émis. Écrit au fil de l'eau dans le fichier
  * <name>.reglog (CSV : sample,op,reg,value). */
 static FILE *g_reglog = NULL;
 static void on_reg(void *ctx, uint64_t sample_idx, int is_write,
                    uint8_t index, uint8_t value) {
-    (void)ctx;
     if (g_reglog)
         fprintf(g_reglog, "%llu,%c,%02X,%02X\n",
                 (unsigned long long)sample_idx, is_write ? 'W' : 'R',
                 index, value);
+    /* Z12 (drapeau ZOTSYNTH_MIXDUMP) : ctx = AY* ; enregistre le tick
+     * d'effet exact de chaque écriture SPA (index du premier pas de
+     * filtre qui verra la nouvelle valeur = tick_count à l'instant de
+     * l'écriture). Sans mixdump : ctx ignoré, sortie reglog inchangée. */
+    if (g_mixdump && ctx && is_write) {
+        AY *ay = (AY *)ctx;
+        if (g_xw_n == g_xw_cap) {
+            g_xw_cap = g_xw_cap ? g_xw_cap * 2 : 64;
+            g_xw = realloc(g_xw, g_xw_cap * sizeof(XinWrite));
+            if (!g_xw) { fprintf(stderr, "aydump: out of memory\n"); exit(1); }
+        }
+        g_xw[g_xw_n].sample_idx = sample_idx;
+        g_xw[g_xw_n].index = index;
+        g_xw[g_xw_n].value = value;
+        g_xw[g_xw_n].tick_effect = ay->tick_count;
+        g_xw_n++;
+    }
 }
 
 /* UART MIDI (Z3) : configuration issue des clés de script rxfile/txfile/
@@ -343,6 +382,22 @@ int main(int argc, char **argv) {
         snprintf(reglog_path, sizeof(reglog_path), "%s/%s.reglog", outdir, name);
         g_reglog = fopen(reglog_path, "w");
         if (!g_reglog) { fprintf(stderr, "aydump: cannot write %s\n", reglog_path); return 1; }
+    }
+
+    /* Z12 : dump du mix AY par tick, derrière ZOTSYNTH_MIXDUMP=<chemin>
+     * (absent → comportement strictement inchangé). on_reg_ctx = AY*
+     * pour les ticks d'effet exacts des écritures SPA (le handler
+     * n'utilise ctx que si g_mixdump ; reglog inchangé sinon). */
+    ay->on_reg_ctx = ay;
+    {
+        const char *xd = getenv("ZOTSYNTH_MIXDUMP");
+        if (xd && xd[0]) {
+            g_mixdump = 1;
+            g_xin = fopen(xd, "wb");
+            if (!g_xin) { fprintf(stderr, "aydump: cannot write %s\n", xd); return 1; }
+            ay->on_tick = on_tick_xin;
+            ay->on_tick_ctx = NULL;
+        }
     }
 
     /* UART MIDI simulé (Z3) : attache seulement si des clés UART sont
@@ -619,6 +674,55 @@ int main(int argc, char **argv) {
             spa ? " + chaîne SVF TPT double (Z2, cadence fA, CLIP checkpoints rails Q2.30)" : "");
     fprintf(f, "}\n");
     fclose(f);
+
+    /* Z12 : sidecar du dump mix par tick (drapeau ZOTSYNTH_MIXDUMP). */
+    if (g_mixdump) {
+        char xin_sha[65] = "";
+        if (g_xin) { fclose(g_xin); g_xin = NULL; }
+        {
+            const char *xd = getenv("ZOTSYNTH_MIXDUMP");
+            if (xd && xd[0]) sha256_file(xd, xin_sha);
+        }
+        char xjson_path[1024];
+        snprintf(xjson_path, sizeof(xjson_path), "%s/%s_xin.json", outdir, name);
+        FILE *xf = fopen(xjson_path, "w");
+        if (!xf) { fprintf(stderr, "aydump: cannot write %s\n", xjson_path); return 1; }
+        fprintf(xf, "{\n");
+        fprintf(xf, "  \"name\": \"%s\",\n", name);
+        fprintf(xf, "  \"desc\": \"%s\",\n", desc);
+        fprintf(xf, "  \"date_utc\": \"%s\",\n", date);
+        fprintf(xf, "  \"fa_hz\": %.1f,\n", fa);
+        fprintf(xf, "  \"ticks\": %llu,\n", (unsigned long long)ay->tick_count);
+        fprintf(xf, "  \"xin_file\": \"%s\",\n",
+                strrchr(getenv("ZOTSYNTH_MIXDUMP"), '/')
+                    ? strrchr(getenv("ZOTSYNTH_MIXDUMP"), '/') + 1
+                    : getenv("ZOTSYNTH_MIXDUMP"));
+        fprintf(xf, "  \"xin_sha256\": \"%s\",\n", xin_sha);
+        fprintf(xf, "  \"xin_format\": \"u16le, une valeur par tick AY (mix 0..765, somme des 3 dac_amp), tick 0 = premier pas de filtre a t=0, tick k a t=k/fa_hz\",\n");
+        fprintf(xf, "  \"phase_capture_mix\": \"le pas de filtre k consomme xin[k] = mix de l'etat AY APRES la k-ieme mise a jour de tick (ay_step_tick met a jour l'etat puis spa_filter_tick lit ay_mix de cet etat post-update ; le dump enregistre cette meme valeur en fin de tick)\",\n");
+        fprintf(xf, "  \"phase_effet_ecriture_spa\": \"une ecriture SPA ($10/$11/$12/$13) appliquee pendant l'instruction CPU couvrant [t0,t1] prend effet a ay->t=t0 (fin de l'instruction precedente) ; le premier pas de filtre la voyant est le tick d'effet = tick_count a l'instant de l'ecriture (fourni par entree dans spa_writes) = floor(t0*fa)+1\",\n");
+        fprintf(xf, "  \"decimation_export\": \"meme convention que *_pcm / *_filt.pcm (Z1/Z2) : valeur tenue au dernier tick AY <= t_j, t_j = j/fs_hz ; ratio fa/fs = 875/24\",\n");
+        fprintf(xf, "  \"reglog_note\": \"la 1ere colonne du .reglog est ay->sample_count (echantillons export 48 kHz emis), PAS le tick AY 1,75 MHz ; utiliser spa_writes[].tick_effect pour piloter les parametres par tick AY\",\n");
+        fprintf(xf, "  \"spa_writes\": [\n");
+        for (size_t i = 0; i < g_xw_n; i++) {
+            fprintf(xf, "    {\"reglog_sample\": %llu, \"reg\": \"%02X\", \"val\": \"%02X\", \"tick_effect\": %llu}%s\n",
+                    (unsigned long long)g_xw[i].sample_idx,
+                    g_xw[i].index, g_xw[i].value,
+                    (unsigned long long)g_xw[i].tick_effect,
+                    i + 1 < g_xw_n ? "," : "");
+        }
+        fprintf(xf, "  ],\n");
+        fprintf(xf, "  \"command\": \"");
+        for (int i = 0; i < argc; i++) fprintf(xf, "%s%s", i ? " " : "", argv[i]);
+        fprintf(xf, "\",\n");
+        fprintf(xf, "  \"fork_commit\": \"%s\",\n", commit);
+        fprintf(xf, "  \"generator\": \"aydump (ZOTSynth Z12, drapeau ZOTSYNTH_MIXDUMP)\"\n");
+        fprintf(xf, "}\n");
+        fclose(xf);
+        free(g_xw); g_xw = NULL; g_xw_n = g_xw_cap = 0;
+        printf("aydump: %s xin ticks=%llu xin_sha256=%s\n", name,
+               (unsigned long long)ay->tick_count, xin_sha);
+    }
 
     printf("aydump: %s samples=%zu pcm_sha256=%s%s%s\n", name, buf.count, pcm_sha,
            spa ? " filt_sha256=" : "", spa ? filt_sha : "");

@@ -1,0 +1,41 @@
+# Z12 — vérification grille pré-enregistrée (NOTE-Z12 §2)
+# D1/D2/D3 : re-runs sans/avec drapeau vs références ; D4 : décimation ;
+# D5 : spa_writes ; D6 : rejouabilité
+
+## Vecteur spa_res_sweep_lp
+  D1 sans drapeau spa_res_sweep_lp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D1 sans drapeau spa_res_sweep_lp_filt.pcm: OK (sha f1db96e8d9c22955… vs réf f1db96e8d9c22955…)
+  D1 sans drapeau spa_res_sweep_lp.reglog: OK (sha 2a62f39902851ee0… vs réf 2a62f39902851ee0…)
+  D2 avec drapeau spa_res_sweep_lp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D2 avec drapeau spa_res_sweep_lp_filt.pcm: OK (sha f1db96e8d9c22955… vs réf f1db96e8d9c22955…)
+  D2 avec drapeau spa_res_sweep_lp.reglog: OK (sha 2a62f39902851ee0… vs réf 2a62f39902851ee0…)
+  D6 rejouabilité xin: OK (sha 2268f92ac557d0fa…)
+  D4 sidecar xin: ticks=1837502 sha=OK spa_writes=18
+  D5 spa_writes: croissants=OK nb_$12=16 spacings_$12=[108529, 108529, 108530, 108529]… (attendu ≈108500)
+  D3 décimation xin→brut: 50401 samples réf, 5 écarts sur 2101 frontières exactes — tous expliqués (réf = xin[k-1], ≤1 tick AY, PHASE-DECIM) [(6408, 233625, 255, 0), (13512, 492625, 0, 255), (34824, 1269625, 255, 0), (41928, 1528625, 0, 255), (49032, 1787625, 255, 0)]
+
+## Vecteur spa_res_sweep_bp
+  D1 sans drapeau spa_res_sweep_bp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D1 sans drapeau spa_res_sweep_bp_filt.pcm: OK (sha e2ff2b33c9adbf79… vs réf e2ff2b33c9adbf79…)
+  D1 sans drapeau spa_res_sweep_bp.reglog: OK (sha 1602839d06b7b0f4… vs réf 1602839d06b7b0f4…)
+  D2 avec drapeau spa_res_sweep_bp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D2 avec drapeau spa_res_sweep_bp_filt.pcm: OK (sha e2ff2b33c9adbf79… vs réf e2ff2b33c9adbf79…)
+  D2 avec drapeau spa_res_sweep_bp.reglog: OK (sha 1602839d06b7b0f4… vs réf 1602839d06b7b0f4…)
+  D6 rejouabilité xin: OK (sha 2268f92ac557d0fa…)
+  D4 sidecar xin: ticks=1837502 sha=OK spa_writes=18
+  D5 spa_writes: croissants=OK nb_$12=16 spacings_$12=[108529, 108529, 108530, 108529]… (attendu ≈108500)
+  D3 décimation xin→brut: 50401 samples réf, 5 écarts sur 2101 frontières exactes — tous expliqués (réf = xin[k-1], ≤1 tick AY, PHASE-DECIM) [(6408, 233625, 255, 0), (13512, 492625, 0, 255), (34824, 1269625, 255, 0), (41928, 1528625, 0, 255), (49032, 1787625, 255, 0)]
+
+## Vecteur spa_res_sweep_hp
+  D1 sans drapeau spa_res_sweep_hp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D1 sans drapeau spa_res_sweep_hp_filt.pcm: OK (sha 9308e81e8bf696ce… vs réf 9308e81e8bf696ce…)
+  D1 sans drapeau spa_res_sweep_hp.reglog: OK (sha 03b06cb729a3d382… vs réf 03b06cb729a3d382…)
+  D2 avec drapeau spa_res_sweep_hp.pcm: OK (sha a273717cfad405f2… vs réf a273717cfad405f2…)
+  D2 avec drapeau spa_res_sweep_hp_filt.pcm: OK (sha 9308e81e8bf696ce… vs réf 9308e81e8bf696ce…)
+  D2 avec drapeau spa_res_sweep_hp.reglog: OK (sha 03b06cb729a3d382… vs réf 03b06cb729a3d382…)
+  D6 rejouabilité xin: OK (sha 2268f92ac557d0fa…)
+  D4 sidecar xin: ticks=1837502 sha=OK spa_writes=18
+  D5 spa_writes: croissants=OK nb_$12=16 spacings_$12=[108529, 108529, 108530, 108529]… (attendu ≈108500)
+  D3 décimation xin→brut: 50401 samples réf, 5 écarts sur 2101 frontières exactes — tous expliqués (réf = xin[k-1], ≤1 tick AY, PHASE-DECIM) [(6408, 233625, 255, 0), (13512, 492625, 0, 255), (34824, 1269625, 255, 0), (41928, 1528625, 0, 255), (49032, 1787625, 255, 0)]
+
+# VERDICT GLOBAL : PASS

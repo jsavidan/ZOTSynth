@@ -74,6 +74,13 @@ typedef void (*AYSampleFiltFn)(void *ctx, int32_t y_int);
 typedef void (*AYRegLogFn)(void *ctx, uint64_t sample_idx, int is_write,
                            uint8_t index, uint8_t value);
 
+/* Callback fin de tick AY (Z12, drapeau ZOTSYNTH_MIXDUMP côté aydump) :
+ * appelé en fin de ay_step_tick, APRÈS la mise à jour de l'état AY et
+ * après spa_filter_tick. tick_index = index du pas (0-based, t=k/fA) ;
+ * mix = ay_mix() de l'état post-update — exactement l'entrée x du pas
+ * de filtre k. NULL par défaut : aucun effet (bit-identique). */
+typedef void (*AYTickFn)(void *ctx, uint64_t tick_index, uint16_t mix);
+
 /* UART MIDI (Z3, spec §3bis) : 31250 bauds, trame 10 bits (start + 8
  * données + stop) → temps d'émission d'un octet = 10/31250 = 320 µs. */
 #define AY_UART_BYTE_S   (10.0 / 31250.0)
@@ -103,6 +110,8 @@ typedef struct AY {
     void *on_sample_filt_ctx;
     AYRegLogFn on_reg;      /* callback reglog registres étendus (SPA) */
     void *on_reg_ctx;
+    AYTickFn on_tick;       /* callback fin de tick AY (Z12, drapeau mixdump) */
+    void *on_tick_ctx;
     AYBusFn on_bus;         /* callback trace de stimulus bus (T1-T3) */
     void *on_bus_ctx;
     uint8_t index_mask;     /* 0x0F hors SPA (VHDL addr(3:0)) ; 0xFF en SPA (ADR-NC2) */
@@ -129,6 +138,9 @@ typedef struct AY {
     double next_tick_time;    /* prochain tick ENA (1/fA) */
     double next_sample_time;  /* prochain échantillon export (1/fs) */
     uint64_t sample_count;    /* échantillons export émis (index reglog) */
+    uint64_t tick_count;      /* pas de tick AY exécutés (Z12 ; index du
+                                 prochain pas = tick d'effet d'une écriture
+                                 SPA appliquée à l'instant courant) */
 
     /* --- registres + latch d'index --- */
     uint8_t regs[AY_NUM_REGS];

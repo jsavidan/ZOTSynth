@@ -55,6 +55,7 @@ void ay_reset(AY *ay) {
     ay->next_tick_time = 0;
     ay->next_sample_time = 0;
     ay->sample_count = 0;
+    ay->tick_count = 0;       /* Z12 : indexation des pas de tick (drapeau mixdump) */
     ay->cnt_div = 0;         /* init FPGA du VHDL (pas de reset sur p_divider) */
     ay->noise_div = 0;
     ay->ena_div = 0;
@@ -478,6 +479,15 @@ void ay_step_tick(AY *ay) {
      * NOTE-Z2 §4bis). Hors SPA : aucun effet (bit-identique Z1). */
     if (ay->spa_enabled)
         spa_filter_tick(ay);
+
+    /* Z12 : hook fin de tick (activé uniquement par ZOTSYNTH_MIXDUMP côté
+     * aydump). Appelé APRÈS la mise à jour AY et après spa_filter_tick :
+     * le mix passé est exactement l'entrée x du pas de filtre k (même
+     * état post-update, ay_mix pur). Sans callback : simple incrément
+     * entier, aucun effet sur les sorties (bit-identique). */
+    if (ay->on_tick)
+        ay->on_tick(ay->on_tick_ctx, ay->tick_count, ay_mix(ay));
+    ay->tick_count++;
 }
 
 uint16_t ay_mix(AY *ay) {
