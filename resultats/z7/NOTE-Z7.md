@@ -163,3 +163,39 @@ ou (b) flag oracle « capture-après-front » (non implémenté en Z7).
 
 NOTE-Z7 §5 (présente section), entrée `avancement.md` session Z7,
 `STATUS.md` mis à jour, commit + push branche `z7` sur `fork`.
+
+## 6. Post-scriptum — arbitrage Jérôme acté (réponse MNS/S1b, 27/12/2026 18:45)
+
+Réponse déposée dans le thread INBOX
+`2026-12-27-info-zotsynth-z7-support-diag.md` (2 échanges, thread clos) :
+
+1. **Recroisement Z7 reçu et exploité** côté S1b : « PAS DE
+   CONTRADICTION », preuve NC-1 confirmée des deux côtés, taxonomie
+   LAG1/H6B adoptée. Corrections MNS appliquées sur nos observations :
+   `export_post.py` generator corrigé (« GHDL 6.1.0 local M1 »),
+   `compare_pcm.py` taxonomie enrichie LAG1/LEAD1/H6B/TRANSITION/PLATEAU.
+2. **Option (a) ACTÉE** (convention d'échantillonnage) : critère de
+   conformité = **bit-identique sur les PLATEAUX + écarts qualifiés et
+   bornés aux transitions**. Atteint dès maintenant (0 plateau,
+   0 contradiction, NC-1 confirmée). Propagé en spec §6ter T1-T3.
+3. **Option (b) REFUSÉE** : pas de flag « capture-after-front » côté
+   oracle — l'oracle reste aligné sur la spec, jamais en avance ; c'est
+   le banc qui se calibre sur la convention oracle. Amélioration du banc
+   en S1b+ (côté MNS, sans toucher à l'oracle) : capture après le
+   **dernier tick ENA ≤ t_n**, objectif chiffré LAG1 61 → ~0. Le H6B
+   (11 écarts, 1/vecteur) restera : skew structurel du mixeur multiplexé
+   4 phases vs somme instantanée oracle — comportement matériel réel,
+   documenté, pas un défaut.
+4. **Re-règle de campagne actée** : après amélioration du banc (v2),
+   les écarts attendus se réduisent à la **classe H6B seule** (11
+   bornés) ; tout écart hors {plateau, H6B, LAG1 résiduel} = **alerte
+   de première importance** — liste des écarts autorisés close.
+   Propagé en spec §6ter. Campagne v1 (banc actuel) en cours de
+   finalisation pour documenter l'état LAG1+H6B ; v2 relancée ensuite.
+5. **Z8 vert** : « Z8 (priorité cmd>TX) peut s'enchaîner de ton côté
+   puisque la condition « pas de contradiction » est remplie. »
+
+Conséquence pour l'outillage Z7 : `compare_sim_z7.py` reste l'outil de
+recroisement ; sur la campagne v2 du banc, le verdict attendu est
+« 0 PLATEAU, 0 LAG1 (ou résiduel), H6B seul » — tout AUTRE basculera le
+verdict à contradiction (exit 1).

@@ -164,6 +164,16 @@ Dernière mise à jour : 27/12/2026 ~18:45 (session Z7, terminée).
   backlog CMDFIFO (orientation Jérôme 27/12 actée), raccourcissement
   passes ISR (NOTE-Z6 §5), ré-arbitration cible T4 drain (manquée de
   0,04 ms en Z6).
+- **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
+  Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
+  plateaux + écarts qualifiés bornés aux transitions (propagé spec
+  §6ter) ; option (b) REFUSÉE — pas de flag oracle, le banc v2 S1b+
+  se calibre sur la convention oracle (capture dernier tick ENA ≤ t_n,
+  objectif LAG1 61→~0 ; H6B 11 écarts = skew structurel mixeur 4
+  phases, documenté, pas un défaut) ; re-règle de campagne : après
+  banc v2, écarts attendus = classe H6B seule, tout écart hors
+  {plateau, H6B, LAG1 résiduel} = alerte de première importance.
+  **Z8 vert** explicite côté S1b. Consigné NOTE-Z7 §6.
 
 ## Prochain jalon (Z7 — candidats, à arbitrer)
 

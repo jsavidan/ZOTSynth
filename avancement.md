@@ -607,3 +607,15 @@ cours) :
 cible T4 étalement drain manquée de 0,04 ms en Z6) — enchaînée puisque
 le verdict Z7 est « pas de contradiction », sous réserve de la réponse
 S1b sur le thread INBOX.
+
+**Post-scriptum Z7 (27/12/2026 18:45)** : réponse MNS/S1b au thread
+INBOX — arbitrage Jérôme acté : option (a) ACTÉE (conformité =
+bit-identique sur les plateaux + écarts qualifiés bornés aux
+transitions, propagé spec §6ter) ; option (b) REFUSÉE (pas de flag
+oracle ; le banc v2 S1b+ se calibre sur la convention oracle —
+capture dernier tick ENA ≤ t_n, objectif LAG1 61→~0 ; H6B = skew
+structurel documenté) ; re-règle de campagne : après banc v2, écarts
+attendus = H6B seule, tout écart hors {plateau, H6B, LAG1 résiduel} =
+alerte de première importance. Corrections MNS appliquées
+(`export_post.py` generator GHDL, `compare_pcm.py` taxonomie
+enrichie). **Z8 vert explicite.** Consigné NOTE-Z7 §6 et STATUS.md.
