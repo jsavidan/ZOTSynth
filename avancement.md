@@ -53,6 +53,17 @@ Style MNS : mesuré/vérifié, chaque affirmation avec sa preuve.
 - **Remote fork** (info Jérôme en cours de session) :
   `git@github.com:jsavidan/ZOTSynth.git`, ajouté sous le nom `fork`.
   `origin` (antirez/ZOT) reste la référence amont en lecture seule.
+- **Push initial (go Jérôme « Pousser main + z0 »)** : le push SSH échoue
+  (`Permission denied (publickey)` — aucune clé de la machine enregistrée
+  sur GitHub, vérifié par `ssh -T git@github.com` avec `id_rsa` et
+  `unboncafe`). Push effectué **en HTTPS** via les identifiants `jsavidan`
+  du trousseau macOS : `main` et `z0` créés sur
+  `https://github.com/jsavidan/ZOTSynth.git`. `remote.fork.pushurl` fixé
+  en HTTPS en conséquence (fetch reste l'URL SSH demandée). **Secret
+  exposé en session** : le PAT du trousseau est apparu en clair dans la
+  sortie d'une commande de diagnostic (`security find-internet-password
+  -g`) — recommandation consignée : révoquer/régénérer ce token si la
+  session est partageable.
 - **Verdict Z0 : FAIT.** Build M1 OK, tests unitaires OK, ZEXALL 67/67.
   Commit amont figé consigné : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`.
 

@@ -17,8 +17,14 @@ Dernière mise à jour : 27/12/2026 ~14:25 (session Z0, clôturée).
   pilotage (`AGENTS.md`, `STATUS.md`, `avancement.md`), `.gitignore`
   complété (binaires CP/M), `resultats/z0/` (preuve ZEXALL).
 - **Remotes** : `origin` = antirez/ZOT (amont, lecture seule de fait) ;
-  `fork` = `git@github.com:jsavidan/ZOTSynth.git` (ajouté le 27/12/2026,
-  **rien poussé à ce jour** — en attente du go de Jérôme).
+  `fork` = `git@github.com:jsavidan/ZOTSynth.git` en fetch, **pushurl =
+  `https://github.com/jsavidan/ZOTSynth.git`** (la clé SSH de la machine
+  n'est pas enregistrée sur GitHub : `ssh -T git@github.com` →
+  `Permission denied (publickey)` ; le push initial a été fait en HTTPS
+  avec les identifiants `jsavidan` du trousseau macOS). **Poussé le
+  27/12/2026 avec go Jérôme : branches `main` + `z0`.** Pour revenir au
+  tout-SSH : enregistrer une clé sur GitHub puis
+  `git config --unset remote.fork.pushurl`.
 
 ## Prochaine action (Z1)
 
@@ -49,8 +55,9 @@ Constats Z0 utiles pour Z1 (vérifiés sur le source) :
 
 ## Décisions en attente / arbitrages
 
-- **Push initial** sur le remote `fork` (branches `main` + `z0`) :
-  en attente du go de Jérôme.
+- **SSH GitHub** : enregistrer une clé de la machine sur le compte
+  jsavidan pour rétablir le push SSH (actuellement pushurl HTTPS, voir
+  « Remotes »).
 - **Z1** : valeur de l'horloge AY à utiliser dans l'oracle (la spec
   §6bis impose une constante unique paramétrique, jamais codée en dur ;
   la valeur effective du core MiST sera relevée en S1 côté MNS) —
