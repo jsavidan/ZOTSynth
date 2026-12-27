@@ -140,18 +140,60 @@ détermine la chaîne de génération des dumps (et donc ce qui est validé
 de bout en bout) ; Q4 détermine le contrat de comparaison bit à bit avec
 le bypass FPGA.
 
-## 5. Points soumis à arbitrage Jérôme (questions posées en session)
+## 5. Arbitrages Jérôme (27/12/2026, session Z1) — ACTÉS
 
-- Q1. Norme de l'oracle pour les formes 4-7 (finding §2.3) : spec §6
-  (maintien au niveau final = 31) vs réplique exacte du VHDL (maintien
-  à 0) vs double mode paramétrable.
-- Q2. Modèle analogique/mixage : YM2149 du core (table DAC 32 niveaux
-  mesurée, mix linéaire mono, enveloppe 32 niveaux) vs AY-3-8912 strict
-  16 niveaux vs paramétrable.
-- Q3. Génération des dumps : programmes Z80 assemblés à la main exécutés
-  sur la 48K+AY émulée (valide $FFFD/$BFFD de bout en bout, rejouable sur
-  FPGA) vs harnais C à script d'écritures horodatées vs les deux.
-- Q4. Format des vecteurs PCM : entiers mixeur u16le (0..765) + sidecar
-  metadata vs float64 normalisé vs les deux ; fs défaut 48 kHz.
-- Q5. Politique de push de la branche z1 (WIP au fil de l'eau vs à la
-  validation du jalon).
+- **Q1 + clarification (décisif)** : **la spec §6 est normative sur la
+  SÉMANTIQUE FONCTIONNELLE.** L'oracle maintient les formes 4-7 à 31
+  (course unique puis maintien au niveau final). Les dumps T1-T3 révéleront
+  l'écart du bypass FPGA en S1, traité comme **NON-CONFORMITÉ DU MODULE**,
+  corrigée par patch isolé (et re-baseline MD5), jamais comme comportement
+  de référence. La règle « égalité avec le bypass » ne s'applique qu'au
+  **MODÈLE ANALOGIQUE** (table DAC mesurée, mixage 0..765, cadences) :
+  « ne réinvente pas l'analogique, copie le module » ; elle ne dit pas
+  « toute implémentation, même buguée, devient la norme ». L'égalité
+  oracle/FPGA redevient vraie sur TOUT après le correctif S1.
+  **Précédent décisif** : bug exact de l'AT2150A côté MSS — non-conformité
+  (4) d'audio.c, « formes CONT=0/ATT=1 (0x4..0x7) incorrectes, doivent
+  monter puis rester au max », identifié en revue, corrigé en C2. Le module
+  PSG du core Spectrum hérite vraisemblablement de la même descendance
+  erronée ; le correctif C2 se transposera presque tel quel.
+  **Deux autorités** : (1) analogique (DAC, mixage) → le module prime
+  (mesures de puce réelle, substrat FPGA) ; (2) fonctionnel (formes,
+  CONT=0) → la spec prime (comportement défini, arbitré, déjà bataillé sur
+  l'AT2150A). L'égalité avec le bypass est le **critère de conformité**,
+  jamais la source de la norme.
+- **Q2** : l'oracle réplique le module PSG du core Gyurco **tel quel** pour
+  l'analogique : enveloppe 32 niveaux double-cadence (YM2149), table DAC
+  32 entrées **copiée verbatim** du source du module (pas re-mesurée, pas
+  remplacée par une formule), mixage linéaire mono somme des 3 canaux
+  0..765 exactement comme le chemin de sortie du core, fT/fN/fE selon les
+  formules de la spec avec les constantes câblées dans le module.
+  « AY-3-8912 » reste le nom canonique uchronique ; le comportement de
+  référence est le module du core (pour l'analogique).
+- **Q3** : dumps générés par **programmes Z80** (octets assemblés à la
+  main, documentés) exécutés sur la 48K+AY émulée, PCM capturé échantillon
+  par échantillon ; script archivé à côté du PCM pour rejouabilité FPGA.
+  Pas d'assembleur requis en Z1 (décision assembleur reportée à Z3).
+- **Q4** : **u16le mixeur + sidecar metadata = SEULE convention d'export**
+  du projet. (1) Point de comparaison T1-T3 = mixeur brut (entiers
+  0..765), export sans normalisation → contrat trivial octet à octet.
+  (2) Le float64 est un **artifact de calcul**, jamais un format d'export :
+  en Z2 la chaîne filtre consomme les mêmes entiers u16le (convertis en
+  double en mémoire) et le point d'export Z2 est de nouveau entier (sortie
+  Q2.30 ramenée à la résolution DAC, u16le + sidecar propre). On compare
+  toujours des entiers à des entiers aux frontières. (3) Sidecar
+  **obligatoire**, champs minimaux : fA, fs, SHA256 du .pcm, commande ou
+  script exact, date, commit du fork — un vecteur sans sidecar complet est
+  **non conforme**. (4) Aucune normalisation [-1,1] nulle part ; un WAV
+  normalisé serait une DÉRIVATION à la demande, jamais le master.
+  fs défaut 48 000 Hz, paramétrique (fs réelle du core mesurée en S1).
+- **Q5** : **push au fil de l'eau** sur jsavidan/ZOTSynth (branche z1).
+
+## 6. Suivi spec
+
+- La copie MNS de la spec (`/Volumes/Fichiers 2/MNS/specs/spa-8913-spec.md`)
+  est inchangée à ce jour (MD5 `50b590c176bcb2b5060ca8cb233de90a`, §6
+  identique à la lecture d'ouverture). Jérôme a annoncé une précision de
+  la section 6 (distinction analogique/fonctionnel) : **à propager dans
+  MNS/specs/ puis re-consigner le MD5 ici** quand elle sera faite.
+  L'arbitrage de session ci-dessus fait foi en attendant.
