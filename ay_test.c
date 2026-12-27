@@ -16,9 +16,11 @@
 
 #include "ay.h"
 #include "sha256.h"
+#include "expected_filt.h"   /* généré par resultats/z2/gen_expected_filt.py */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 
 static int tests_run = 0, tests_failed = 0;
 
@@ -309,6 +311,236 @@ static void test_sha256(void) {
           "SHA-256 vecteur vide");
 }
 
+
+/* ==================== Z2 : mode SPA-8913 ==================== */
+
+static void spa_write_reg(AY *ay, uint8_t reg, uint8_t val) {
+    ay_latch(ay, reg);
+    ay_write(ay, val);
+}
+
+static uint8_t spa_read_reg(AY *ay, uint8_t reg) {
+    ay_latch(ay, reg);
+    return ay_read(ay);
+}
+
+static void test_spa_registers(void) {
+    AY *ay = ay_create(0);
+    ay_set_spa_mode(ay, 1);
+    ay_reset(ay);
+
+    /* Défauts de reset (spec §2) */
+    CHECK(ay->spa_config == 0x00 && ay->spa_cutoff == 127 &&
+          ay->spa_resonance == 0 && ay->spa_volume == 64 && ay->clip == 0,
+          "SPA : défauts de reset");
+
+    /* Détection (T4) */
+    CHECK(spa_read_reg(ay, 0x16) == 0x89, "SPA : ID = $89");
+    CHECK(spa_read_reg(ay, 0x17) == 0x01, "SPA : REV = $01");
+
+    /* Lectures W strictes → 0 (Q4a) */
+    CHECK(spa_read_reg(ay, 0x10) == 0, "SPA : lecture CONFIG = 0 (W strict)");
+    spa_write_reg(ay, 0x11, 100);
+    CHECK(ay->spa_cutoff == 100, "SPA : écriture CUTOFF acceptée");
+    CHECK(spa_read_reg(ay, 0x11) == 0, "SPA : lecture CUTOFF = 0 (W strict)");
+    CHECK(spa_read_reg(ay, 0x12) == 0 && spa_read_reg(ay, 0x13) == 0,
+          "SPA : lectures RESONANCE/VOLUME = 0");
+
+    /* Hors carte et réservé (T4) */
+    CHECK(spa_read_reg(ay, 0x14) == 0, "SPA : $14 réservé lu = 0");
+    CHECK(spa_read_reg(ay, 0x1A) == 0 && spa_read_reg(ay, 0xFF) == 0,
+          "SPA : lectures hors carte = 0");
+    spa_write_reg(ay, 0x14, 0xFF);
+    spa_write_reg(ay, 0x1A, 0xFF);
+    CHECK(ay->spa_cutoff == 100, "SPA : écritures réservé/hors carte ignorées");
+
+    /* Écritures bornées / masquées */
+    spa_write_reg(ay, 0x11, 200);
+    CHECK(ay->spa_cutoff == 100, "SPA : CUTOFF >127 ignoré");
+    spa_write_reg(ay, 0x12, 0xFF);
+    CHECK(ay->spa_resonance == 0x0F, "SPA : RESONANCE bits 7:4 masqués");
+    spa_write_reg(ay, 0x13, 200);
+    CHECK(ay->spa_volume == 64, "SPA : VOLUME >127 ignoré");
+    spa_write_reg(ay, 0x10, 0xFF);
+    CHECK(ay->spa_config == 0x06, "SPA : CONFIG bits réservés ignorés (MODE=3)");
+
+    /* UART idle (Q3) */
+    CHECK(spa_read_reg(ay, 0x19) == 0x00, "SPA : MSTATUS = $00 (UART idle)");
+    CHECK(spa_read_reg(ay, 0x18) == 0, "SPA : MDATA lu = 0 (UART idle)");
+    spa_write_reg(ay, 0x18, 0x90);   /* accepté, droppé */
+    CHECK(spa_read_reg(ay, 0x19) == 0x00, "SPA : TXBUSY reste 0 (UART idle)");
+
+    /* Index 8 bits (ADR-NC2) : latch $10 → CONFIG, pas R0 */
+    ay->regs[0] = 0x42;
+    spa_write_reg(ay, 0x10, 0x02);   /* MODE=1 (BP) */
+    CHECK(ay->regs[0] == 0x42 && ay->spa_config == 0x02,
+          "SPA : index 8 bits, $10 n'éverse pas sur R0");
+    ay_latch(ay, 0x00); ay_write(ay, 0x99);
+    CHECK(ay->regs[0] == 0x99, "SPA : index $00 → R0 toujours AY");
+
+    /* STATUS : CLIP sticky + auto-effacement (T7) */
+    ay->clip = 1;
+    CHECK(spa_read_reg(ay, 0x15) == 0x02, "SPA : STATUS lit CLIP=1");
+    CHECK(ay->clip == 0, "SPA : CLIP auto-effacé à la lecture");
+    CHECK(spa_read_reg(ay, 0x15) == 0x00, "SPA : STATUS relu = 0");
+
+    ay_destroy(ay);
+
+    /* Mode non-SPA : wrap 4 bits préservé (bit-identique Z1) */
+    ay = ay_create(0);
+    ay_reset(ay);
+    CHECK(!ay->spa_enabled && ay->index_mask == 0x0F, "non-SPA : défaut Z1");
+    ay_latch(ay, 0x10); ay_write(ay, 0x55);
+    CHECK(ay->regs[0] == 0x55, "non-SPA : wrap $10 → R0 préservé");
+    ay_destroy(ay);
+}
+
+static void test_filt_coeffs(void) {
+    AY *ay = ay_create(0);
+    ay_set_spa_mode(ay, 1);
+    for (int i = 0; i < EXPECTED_N_COEFFS; i++) {
+        int c = (int)expected_coeffs[i][0];
+        int r = (int)expected_coeffs[i][1];
+        ay_reset(ay);
+        spa_write_reg(ay, 0x11, (uint8_t)c);
+        spa_write_reg(ay, 0x12, (uint8_t)r);
+        ay_step_tick(ay);   /* déclenche le recalcul des coefficients */
+        char msg[80];
+        snprintf(msg, sizeof(msg), "coeffs c=%d r=%d a1", c, r);
+        CHECK(fabs(ay->filt_a1 - expected_coeffs[i][2]) < 1e-12, msg);
+        snprintf(msg, sizeof(msg), "coeffs c=%d r=%d a2", c, r);
+        CHECK(fabs(ay->filt_a2 - expected_coeffs[i][3]) < 1e-12, msg);
+        snprintf(msg, sizeof(msg), "coeffs c=%d r=%d a3", c, r);
+        CHECK(fabs(ay->filt_a3 - expected_coeffs[i][4]) < 1e-12, msg);
+        snprintf(msg, sizeof(msg), "coeffs c=%d r=%d k", c, r);
+        CHECK(fabs(ay->filt_k - expected_coeffs[i][5]) < 1e-12, msg);
+    }
+    ay_destroy(ay);
+}
+
+/* Rejoue le scénario partagé avec gen_expected_filt.py :
+ * 600 ticks : 200 mix=0, 200 mix=765 (3 canaux DC vol 15), 200 mix=255
+ * (1 canal DC vol 15). R7=0x3F (tons+bruits désactivés → continu). */
+static void poke_mix(AY *ay, int phase) {
+    ay->regs[7] = 0x3F;
+    if (phase == 0) {
+        ay->regs[8] = ay->regs[9] = ay->regs[10] = 0x00;
+    } else if (phase == 1) {
+        ay->regs[8] = ay->regs[9] = ay->regs[10] = 0x0F;
+    } else {
+        ay->regs[8] = 0x0F; ay->regs[9] = ay->regs[10] = 0x00;
+    }
+}
+
+static void test_filt_sequences(void) {
+    static const uint8_t modes[FILT_N_SCENARIOS] = {0, 1, 2, 3, 0};
+    static const uint8_t vols[FILT_N_SCENARIOS]  = {64, 64, 64, 64, 127};
+    AY *ay = ay_create(0);
+    ay_set_spa_mode(ay, 1);
+    for (int sc = 0; sc < FILT_N_SCENARIOS; sc++) {
+        ay_reset(ay);
+        spa_write_reg(ay, 0x11, 64);           /* CUTOFF=64 */
+        spa_write_reg(ay, 0x12, 4);            /* RESONANCE=4 */
+        spa_write_reg(ay, 0x13, vols[sc]);     /* VOLUME */
+        spa_write_reg(ay, 0x10, modes[sc] << 1);/* CONFIG MODE */
+        double max_err = 0.0;
+        for (int t = 0; t < FILT_N_TICKS; t++) {
+            poke_mix(ay, t < 200 ? 0 : (t < 400 ? 1 : 2));
+            ay_step_tick(ay);
+            double err = fabs(ay->filt_y - expected_filt[sc][t]);
+            if (err > max_err) max_err = err;
+        }
+        char msg[80];
+        snprintf(msg, sizeof(msg), "séquence filtre scénario %d (err max %.3g)",
+                 sc, max_err);
+        CHECK(max_err < 1e-9, msg);
+        if (max_err >= 1e-9)
+            printf("  scénario %d : err max = %.3g\n", sc, max_err);
+    }
+    /* HP bipolaire : l'excursion négative est présente et reproduite */
+    double hp_min = 0.0;
+    for (int t = 0; t < FILT_N_TICKS; t++)
+        if (expected_filt[2][t] < hp_min) hp_min = expected_filt[2][t];
+    CHECK(hp_min < -0.01, "HP : excursion négative attendue présente");
+    ay_destroy(ay);
+}
+
+static void test_filt_clip(void) {
+    AY *ay = ay_create(0);
+    ay_set_spa_mode(ay, 1);
+
+    /* Scénario CLIP : 3 canaux ton à fc, RESONANCE=15, VOLUME=127, LP.
+     * fc(96) ≈ 2979 Hz ; TP=37 → fT = 1750000/(16·37) ≈ 2956 Hz. */
+    ay_reset(ay);
+    spa_write_reg(ay, 0x11, 96);
+    spa_write_reg(ay, 0x12, 15);
+    spa_write_reg(ay, 0x13, 127);
+    spa_write_reg(ay, 0x10, 0x00);              /* LP */
+    ay->regs[7] = 0x38;                          /* tons A/B/C actifs, bruits off */
+    ay->regs[8] = ay->regs[9] = ay->regs[10] = 0x0F;
+    for (int ch = 0; ch < 3; ch++) {
+        ay->regs[2 * ch] = 37; ay->regs[2 * ch + 1] = 0;   /* TP=37 */
+    }
+    for (int i = 0; i < 40000 && !ay->clip; i++)
+        ay_step_tick(ay);
+    CHECK(ay->clip == 1, "CLIP : se positionne à r=15 + vol=127 (T7)");
+    CHECK(spa_read_reg(ay, 0x15) == 0x02, "CLIP : STATUS lit le bit1");
+    CHECK(ay->clip == 0, "CLIP : auto-effacé par la lecture STATUS");
+
+    /* Scénario sans CLIP : même ton, RESONANCE=0, VOLUME=64 */
+    ay_reset(ay);
+    spa_write_reg(ay, 0x11, 96);
+    spa_write_reg(ay, 0x12, 0);
+    spa_write_reg(ay, 0x13, 64);
+    ay->regs[7] = 0x38;
+    ay->regs[8] = ay->regs[9] = ay->regs[10] = 0x0F;
+    for (int ch = 0; ch < 3; ch++) {
+        ay->regs[2 * ch] = 37; ay->regs[2 * ch + 1] = 0;
+    }
+    for (int i = 0; i < 40000; i++)
+        ay_step_tick(ay);
+    CHECK(ay->clip == 0, "CLIP : reste à 0 à r=0 + vol=64");
+
+    ay_destroy(ay);
+}
+
+static void test_filt_atomic(void) {
+    /* W8 : une écriture entre deux ticks n'est visible qu'au tick
+     * suivant (capture atomique à la frontière d'échantillon). */
+    AY *ay = ay_create(0);
+    ay_set_spa_mode(ay, 1);
+    ay_reset(ay);
+    spa_write_reg(ay, 0x11, 127);
+    ay_step_tick(ay);
+    CHECK(ay->filt_cutoff == 127, "atomique : coefficients à CUTOFF=127");
+    spa_write_reg(ay, 0x11, 0);       /* écriture entre deux ticks */
+    CHECK(ay->filt_cutoff == 127, "atomique : pas de prise en compte immédiate");
+    ay_step_tick(ay);
+    CHECK(ay->filt_cutoff == 0, "atomique : visible au tick suivant");
+    ay_destroy(ay);
+}
+
+static void test_spa_raw_identity(void) {
+    /* W2 (niveau unitaire) : même schedule de ticks en mode SPA et non-SPA
+     * → ay_mix() identique à chaque tick. */
+    AY *a = ay_create(0);
+    AY *b = ay_create(0);
+    ay_set_spa_mode(b, 1);
+    ay_reset(a); ay_reset(b);
+    int identical = 1;
+    for (int t = 0; t < 600; t++) {
+        int phase = t < 200 ? 0 : (t < 400 ? 1 : 2);
+        poke_mix(a, phase);
+        poke_mix(b, phase);
+        ay_step_tick(a);
+        ay_step_tick(b);
+        if (ay_mix(a) != ay_mix(b)) { identical = 0; break; }
+    }
+    CHECK(identical, "SPA : mix brut identique au mode Z1 (W2 unitaire)");
+    ay_destroy(a);
+    ay_destroy(b);
+}
+
 int main(void) {
     printf("--- Table DAC ---\n");
     test_dac_table();
@@ -330,6 +562,18 @@ int main(void) {
     test_sampling();
     printf("--- SHA-256 ---\n");
     test_sha256();
+    printf("--- SPA : registres étendus (Z2) ---\n");
+    test_spa_registers();
+    printf("--- SPA : coefficients filtre ---\n");
+    test_filt_coeffs();
+    printf("--- SPA : séquences filtre ---\n");
+    test_filt_sequences();
+    printf("--- SPA : CLIP ---\n");
+    test_filt_clip();
+    printf("--- SPA : capture atomique ---\n");
+    test_filt_atomic();
+    printf("--- SPA : identité mix brut ---\n");
+    test_spa_raw_identity();
 
     printf("---\nTotal: %d tests, %d passed, %d failed\n",
            tests_run, tests_run - tests_failed, tests_failed);

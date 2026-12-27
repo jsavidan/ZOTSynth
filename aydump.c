@@ -44,6 +44,11 @@ typedef struct {
     size_t count, cap;
 } SampleBuf;
 
+typedef struct {
+    int32_t *data;
+    size_t count, cap;
+} FiltBuf;
+
 static void on_sample(void *ctx, uint16_t mix) {
     SampleBuf *b = (SampleBuf *)ctx;
     if (b->count == b->cap) {
@@ -54,17 +59,40 @@ static void on_sample(void *ctx, uint16_t mix) {
     b->data[b->count++] = mix;
 }
 
+static void on_sample_filt(void *ctx, int32_t y) {
+    FiltBuf *b = (FiltBuf *)ctx;
+    if (b->count == b->cap) {
+        b->cap = b->cap ? b->cap * 2 : 8192;
+        b->data = realloc(b->data, b->cap * sizeof(int32_t));
+        if (!b->data) { fprintf(stderr, "aydump: out of memory\n"); exit(1); }
+    }
+    b->data[b->count++] = y;
+}
+
+/* Reglog (Z2) : trace des accès registres étendus/hors carte, indexée par
+ * le nombre d'échantillons déjà émis. Écrit au fil de l'eau dans le fichier
+ * <name>.reglog (CSV : sample,op,reg,value). */
+static FILE *g_reglog = NULL;
+static void on_reg(void *ctx, uint64_t sample_idx, int is_write,
+                   uint8_t index, uint8_t value) {
+    (void)ctx;
+    if (g_reglog)
+        fprintf(g_reglog, "%llu,%c,%02X,%02X\n",
+                (unsigned long long)sample_idx, is_write ? 'W' : 'R',
+                index, value);
+}
+
 static int parse_script(const char *path, char *name, size_t namesz,
                         uint32_t *load_addr, uint8_t *hex, size_t *hexlen,
                         double *duration_ms, double *fa, double *fs,
-                        char *desc, size_t descsz) {
+                        char *desc, size_t descsz, int *spa) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
     /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
      * lignes hex de plusieurs kilos-octets. */
     static char line[65536];
     *load_addr = 0x8000; *hexlen = 0; *duration_ms = 100;
-    *fa = AY_DEFAULT_FA; *fs = 48000;
+    *fa = AY_DEFAULT_FA; *fs = 48000; *spa = 0;
     name[0] = '\0'; desc[0] = '\0';
     while (fgets(line, sizeof(line), f)) {
         size_t linelen = strlen(line);
@@ -109,6 +137,8 @@ static int parse_script(const char *path, char *name, size_t namesz,
             *fs = strtod(val, NULL);
         } else if (strcmp(key, "desc") == 0) {
             snprintf(desc, descsz, "%s", val);
+        } else if (strcmp(key, "spa") == 0) {
+            *spa = atoi(val) ? 1 : 0;
         }
     }
     fclose(f);
@@ -147,19 +177,33 @@ int main(int argc, char **argv) {
     char name[MAX_NAME], desc[MAX_DESC];
     uint32_t load_addr; uint8_t hex[MAX_HEX]; size_t hexlen;
     double duration_ms, fa, fs;
+    int spa = 0;
     if (parse_script(script_path, name, sizeof(name), &load_addr, hex, &hexlen,
-                     &duration_ms, &fa, &fs, desc, sizeof(desc)) != 0)
+                     &duration_ms, &fa, &fs, desc, sizeof(desc), &spa) != 0)
         return 1;
+    if (getenv("ZOTSYNTH_SPA") && atoi(getenv("ZOTSYNTH_SPA")))
+        spa = 1;   /* forçage ligne de commande/environnement (replays) */
 
     /* Machine 48K + AY attaché (drapeau : sans attachement, ZOT strict). */
     static ZXSpectrum zx;
     zx_init(&zx, zx_spectrum_rom);
     AY *ay = ay_create(fa);
     if (!ay) { fprintf(stderr, "aydump: ay_create failed\n"); return 1; }
+    if (spa) ay_set_spa_mode(ay, 1);
     zx_attach_ay(&zx, ay);
 
     SampleBuf buf = {0};
+    FiltBuf fbuf = {0};
     ay_set_sample_rate(ay, fs, on_sample, &buf);
+    char reglog_path[1024] = "";
+    if (spa) {
+        ay->on_sample_filt = on_sample_filt;
+        ay->on_sample_filt_ctx = &fbuf;
+        ay->on_reg = on_reg;
+        snprintf(reglog_path, sizeof(reglog_path), "%s/%s.reglog", outdir, name);
+        g_reglog = fopen(reglog_path, "w");
+        if (!g_reglog) { fprintf(stderr, "aydump: cannot write %s\n", reglog_path); return 1; }
+    }
 
     /* Charge le programme Z80 en RAM et place PC/SP. Le programme commence
      * par DI (interruptions masquées : z80_interrupt les ignore si iff1=0). */
@@ -198,9 +242,30 @@ int main(int argc, char **argv) {
     }
     fclose(f);
 
-    char pcm_sha[65], script_sha[65];
+    /* Export filtré (mode SPA, Z2) : <name>_filt.pcm en s16le signé
+     * (Q1 acté : grille unités DAC/mix, y_int = floor(y_réel*1024)). */
+    char filt_path[1024] = "";
+    char filt_sha[65] = "";
+    if (spa) {
+        snprintf(filt_path, sizeof(filt_path), "%s/%s_filt.pcm", outdir, name);
+        FILE *ff = fopen(filt_path, "wb");
+        if (!ff) { fprintf(stderr, "aydump: cannot write %s\n", filt_path); return 1; }
+        for (size_t i = 0; i < fbuf.count; i++) {
+            int16_t v = (int16_t)fbuf.data[i];
+            uint8_t lo = (uint8_t)(v & 0xFF);
+            uint8_t hi = (uint8_t)((v >> 8) & 0xFF);
+            fwrite(&lo, 1, 1, ff);
+            fwrite(&hi, 1, 1, ff);
+        }
+        fclose(ff);
+        sha256_file(filt_path, filt_sha);
+        if (g_reglog) { fclose(g_reglog); g_reglog = NULL; }
+    }
+
+    char pcm_sha[65], script_sha[65], reglog_sha[65] = "";
     sha256_file(pcm_path, pcm_sha);
     sha256_file(script_path, script_sha);
+    if (spa && reglog_path[0]) sha256_file(reglog_path, reglog_sha);
 
     /* Sidecar JSON (champs minimaux exigés par l'arbitrage Q4) */
     const char *commit = getenv("ZOTSYNTH_COMMIT");
@@ -229,14 +294,31 @@ int main(int argc, char **argv) {
     for (int i = 0; i < argc; i++) fprintf(f, "%s%s", i ? " " : "", argv[i]);
     fprintf(f, "\",\n");
     fprintf(f, "  \"fork_commit\": \"%s\",\n", commit);
-    fprintf(f, "  \"generator\": \"aydump (ZOTSynth Z1)\",\n");
-    fprintf(f, "  \"model\": \"YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)\"\n");
+    if (spa) {
+        fprintf(f, "  \"spa\": true,\n");
+        fprintf(f, "  \"fs_filter_hz\": %.1f,\n", fa);
+        fprintf(f, "  \"fs_export_hz\": %.1f,\n", fs);
+        fprintf(f, "  \"filt_file\": \"%s_filt.pcm\",\n", name);
+        fprintf(f, "  \"filt_sha256\": \"%s\",\n", filt_sha);
+        fprintf(f, "  \"filt_format\": \"s16le signed, grille unités DAC/mix (pleine échelle 3 canaux = 765), y_int = floor(y_réel*1024), scaling x=mix<<20 / y=y>>20 (Q1 acté)\",\n");
+        fprintf(f, "  \"filt_samples\": %zu,\n", fbuf.count);
+        fprintf(f, "  \"reglog_file\": \"%s.reglog\",\n", name);
+        fprintf(f, "  \"reglog_sha256\": \"%s\",\n", reglog_sha);
+        fprintf(f, "  \"clip_final\": %d,\n", ay->clip);
+    } else {
+        fprintf(f, "  \"spa\": false,\n");
+    }
+    fprintf(f, "  \"generator\": \"aydump (ZOTSynth %s)\",\n", spa ? "Z2" : "Z1");
+    fprintf(f, "  \"model\": \"YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)%s\"\n",
+            spa ? " + chaîne SVF TPT double (Z2, cadence fA, CLIP checkpoints rails Q2.30)" : "");
     fprintf(f, "}\n");
     fclose(f);
 
-    printf("aydump: %s samples=%zu pcm_sha256=%s\n", name, buf.count, pcm_sha);
+    printf("aydump: %s samples=%zu pcm_sha256=%s%s%s\n", name, buf.count, pcm_sha,
+           spa ? " filt_sha256=" : "", spa ? filt_sha : "");
 
     free(buf.data);
+    free(fbuf.data);
     ay_destroy(ay);
     return 0;
 }

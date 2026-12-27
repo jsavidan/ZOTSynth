@@ -5,6 +5,11 @@
 #include "ay.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 /* Table DAC 32 entrées verbatim de YM2149.vhd (p_op_mixer, case chan_amp).
  * amp 31..0 → FF D9 BA 9F 88 74 63 54 48 3D 34 2C 25 1F 1A 16
@@ -49,6 +54,7 @@ void ay_reset(AY *ay) {
     ay->t = 0;
     ay->next_tick_time = 0;
     ay->next_sample_time = 0;
+    ay->sample_count = 0;
     ay->cnt_div = 0;         /* init FPGA du VHDL (pas de reset sur p_divider) */
     ay->noise_div = 0;
     ay->ena_div = 0;
@@ -60,6 +66,161 @@ void ay_reset(AY *ay) {
     ay->env_cnt = 0;
     ay->env_ena = 0;
     ay_env_restart(ay);      /* R13 = 0 après reset → vol 31, descente */
+
+    /* SPA-8913 (Z2) : défauts de reset spec §2 */
+    ay->spa_config = 0x00;       /* LP */
+    ay->spa_cutoff = 127;
+    ay->spa_resonance = 0;
+    ay->spa_volume = 64;
+    ay->clip = 0;
+    ay->filt_ic1 = 0.0;
+    ay->filt_ic2 = 0.0;
+    ay->filt_coeffs_valid = 0;
+    ay->filt_y = 0.0;
+}
+
+void ay_set_spa_mode(AY *ay, int enabled) {
+    ay->spa_enabled = enabled ? 1 : 0;
+    ay->index_mask = ay->spa_enabled ? 0xFF : 0x0F;  /* ADR-NC2 : 8 bits en SPA */
+}
+
+/* --- Carte registres étendus SPA-8913 (Z2, spec §2-§3, conventions Q4) --- */
+
+static void spa_reglog(AY *ay, int is_write, uint8_t index, uint8_t value) {
+    if (ay->on_reg)
+        ay->on_reg(ay->on_reg_ctx, ay->sample_count, is_write, index, value);
+}
+
+static uint8_t spa_read(AY *ay, uint8_t index) {
+    uint8_t v = 0;
+    switch (index) {
+    case 0x10: v = 0; break;                    /* CONFIG : W strict (Q4a) */
+    case 0x11: v = 0; break;                    /* CUTOFF : W strict */
+    case 0x12: v = 0; break;                    /* RESONANCE : W strict */
+    case 0x13: v = 0; break;                    /* VOLUME : W strict */
+    case 0x14: v = 0; break;                    /* réservé DRIVE : non câblé */
+    case 0x15:                                   /* STATUS : bit0=0, bit1=CLIP sticky */
+        v = ay->clip ? 0x02 : 0x00;
+        ay->clip = 0;                           /* auto-effacé à la lecture (seul ce bit) */
+        break;
+    case 0x16: v = 0x89; break;                 /* ID (détection spec §3) */
+    case 0x17: v = 0x01; break;                 /* REV */
+    case 0x18: v = 0; break;                    /* MDATA : UART idle (Q3), lecture efface RXRDY (no-op) */
+    case 0x19: v = 0x00; break;                 /* MSTATUS : RXRDY=0, TXBUSY=0 (UART idle) */
+    default:   v = 0; break;                    /* hors carte : lecture = 0 (spec §3) */
+    }
+    spa_reglog(ay, 0, index, v);
+    return v;
+}
+
+static void spa_write(AY *ay, uint8_t index, uint8_t val) {
+    switch (index) {
+    case 0x10: ay->spa_config = val & 0x06; break;      /* bits réservés ignorés */
+    case 0x11: if (val <= 127) ay->spa_cutoff = val; break;  /* >127 ignoré */
+    case 0x12: ay->spa_resonance = val & 0x0F; break;   /* bits 7:4 masqués (Q4c) */
+    case 0x13: if (val <= 127) ay->spa_volume = val; break;  /* >127 ignoré */
+    case 0x14: break;                                 /* réservé : ignoré */
+    case 0x15: case 0x16: case 0x17: case 0x19: break; /* R : ignorés */
+    case 0x18: break;                                 /* MDATA : accepté, droppé (UART idle, transport Z3) */
+    default: break;                                   /* hors carte : écriture ignorée (spec §3) */
+    }
+    spa_reglog(ay, 1, index, val);
+}
+
+/* --- Filtre SVF TPT (Z2, double ; cadence = 1 pas par tick AY, NOTE-Z2 §4bis) --- */
+
+/* Checkpoint CLIP (Q2 acté) : double strictement au-delà des rails Q2.30.
+ * Convention de bord : cas à ±1 LSB Q2.30 du rail = ambigus, documentés. */
+static void clip_check(AY *ay, double v) {
+    if (v > AY_Q30_RAIL_MAX || v < AY_Q30_RAIL_MIN)
+        ay->clip = 1;
+}
+
+static void spa_update_coeffs(AY *ay) {
+    if (ay->filt_coeffs_valid &&
+        ay->filt_cutoff == ay->spa_cutoff &&
+        ay->filt_resonance == ay->spa_resonance)
+        return;
+    /* Mappings AT2150A §5.2/§5.3 repris par SPA §6bis ; fs = fA (cadence
+     * filtre = tick AY, NOTE-Z2 §4bis, ADR-HORLOGE action 3). */
+    double fc = 40.0 * pow(300.0, (double)ay->spa_cutoff / 127.0);
+    double Q  = 0.5 + 3.5 * (double)ay->spa_resonance / 15.0;
+    double k  = 1.0 / Q;
+    double g  = tan(M_PI * fc / ay->fa);
+    double a1 = 1.0 / (1.0 + g * (g + k));
+    ay->filt_a1 = a1;
+    ay->filt_a2 = g * a1;
+    ay->filt_a3 = g * ay->filt_a2;
+    ay->filt_k  = k;
+    ay->filt_cutoff = ay->spa_cutoff;
+    ay->filt_resonance = ay->spa_resonance;
+    ay->filt_coeffs_valid = 1;
+}
+
+/* Un pas TPT par tick AY (cadence fA). Entrée : mix courant << 20 en réel
+ * Q2.30 (x = mix/1024, rail ±4). Sortie post-gain stockée dans filt_y.
+ * Sémantique d'exécution miroir du modèle STonSynth (checkpoints CLIP),
+ * mais SANS clamp : l'oracle double voit tout, CLIP signale seulement. */
+static void spa_filter_tick(AY *ay) {
+    spa_update_coeffs(ay);
+
+    double x = (double)ay_mix(ay) / AY_FILT_SCALE;   /* mix << 20 en réel */
+
+    double v3 = x - ay->filt_ic2;
+    clip_check(ay, v3);
+
+    double p1 = ay->filt_a1 * ay->filt_ic1;
+    double p2 = ay->filt_a2 * v3;
+    clip_check(ay, p1);
+    clip_check(ay, p2);
+    double v1 = p1 + p2;
+    clip_check(ay, v1);
+
+    double p3 = ay->filt_a2 * ay->filt_ic1;
+    double p4 = ay->filt_a3 * v3;
+    clip_check(ay, p3);
+    clip_check(ay, p4);
+    double v2 = ay->filt_ic2 + p3 + p4;
+    clip_check(ay, v2);
+
+    double ic1_new = 2.0 * v1 - ay->filt_ic1;
+    double ic2_new = 2.0 * v2 - ay->filt_ic2;
+    clip_check(ay, ic1_new);
+    clip_check(ay, ic2_new);
+
+    /* Sortie selon MODE (bits 2:1 de CONFIG) ; MODE=3 → LP (Q4b, ligne
+     * AT2150A « défaut du switch »). */
+    uint8_t mode = (ay->spa_config >> 1) & 0x03;
+    double y;
+    if (mode == 1) {                 /* BP */
+        y = v1;
+    } else if (mode == 2) {          /* HP : y = x - k·v1 - v2 */
+        double pk = ay->filt_k * v1;
+        clip_check(ay, pk);
+        y = x - pk - v2;
+        clip_check(ay, y);
+    } else {                         /* LP (mode 0 et 3) */
+        y = v2;
+    }
+
+    /* VOLUME post-filtre (gain v/64, capture atomique au tick) */
+    double yg = y * ((double)ay->spa_volume / 64.0);
+    clip_check(ay, yg);
+
+    ay->filt_ic1 = ic1_new;
+    ay->filt_ic2 = ic2_new;
+    ay->filt_y = yg;
+}
+
+int32_t ay_filt_output(AY *ay) {
+    if (!ay->spa_enabled) return 0;
+    /* Q1 acté : y_int = floor(y_réel * 1024) (décalage arithmétique =
+     * floor, ligne AT2150A), clampé à la plage s16 d'export. Les rails
+     * Q2.30 (±4) correspondent à ±4096 : jamais atteints en s16. */
+    double yi = floor(ay->filt_y * AY_FILT_SCALE);
+    if (yi > 32767.0) yi = 32767.0;
+    if (yi < -32768.0) yi = -32768.0;
+    return (int32_t)yi;
 }
 
 void ay_set_sample_rate(AY *ay, double fs, AYSampleFn fn, void *ctx) {
@@ -74,6 +235,10 @@ void ay_latch(AY *ay, uint8_t val) {
 }
 
 void ay_write(AY *ay, uint8_t val) {
+    if (ay->spa_enabled && ay->latch >= 0x10) {
+        spa_write(ay, ay->latch, val);   /* registres étendus / hors carte */
+        return;
+    }
     uint8_t idx = ay->latch & ay->index_mask;
     ay->regs[idx] = val;
     if (idx == 13)
@@ -81,6 +246,8 @@ void ay_write(AY *ay, uint8_t val) {
 }
 
 uint8_t ay_read(AY *ay) {
+    if (ay->spa_enabled && ay->latch >= 0x10)
+        return spa_read(ay, ay->latch);  /* registres étendus / hors carte */
     uint8_t idx = ay->latch & ay->index_mask;
     switch (idx) {
     case 0:  return ay->regs[0];
@@ -224,6 +391,11 @@ void ay_step_tick(AY *ay) {
     ay->ena_div = new_ena_div;
     ay->ena_div_noise = new_ena_div_noise;
     ay->env_ena = new_env_ena;
+
+    /* Mode SPA (Z2) : un pas de filtre SVF TPT par tick AY (cadence fA,
+     * NOTE-Z2 §4bis). Hors SPA : aucun effet (bit-identique Z1). */
+    if (ay->spa_enabled)
+        spa_filter_tick(ay);
 }
 
 uint16_t ay_mix(AY *ay) {
@@ -271,6 +443,9 @@ void ay_advance(AY *ay, double dt) {
             if (next_sample > target) break;
             if (ay->on_sample)
                 ay->on_sample(ay->on_sample_ctx, ay_mix(ay));
+            if (ay->spa_enabled && ay->on_sample_filt)
+                ay->on_sample_filt(ay->on_sample_filt_ctx, ay_filt_output(ay));
+            ay->sample_count++;
             ay->next_sample_time += sample_period;
         }
     }

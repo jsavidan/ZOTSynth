@@ -1,0 +1,14 @@
+# spa_default_tone — Point de contrôle §5 — ton TP=253 (~432 Hz) SANS écriture SPA (défauts CUTOFF=127/RES=0/VOL=64/LP)
+# Généré par scripts/gen_dump_scripts_z2.py (ZOTSynth Z2).
+# Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
+# Attendu : fc(127)=12000 Hz, Q=0,5, gain VOLUME=64/64=1 → filtre
+# quasi transparent à 432 Hz : moyenne du filtré ≈ moyenne du brut,
+# fronts adoucis (moins de sauts > mi-échelle), pas d'écrêtage.
+name spa_default_tone
+desc Point de contrôle §5 — ton TP=253 (~432 Hz) SANS écriture SPA (défauts CUTOFF=127/RES=0/VOL=64/LP)
+load 0x8000
+duration_ms 100
+fa 1750000
+fs 48000
+spa 1
+hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3E ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 01 FD FF 3E 00 ED 79 01 FD BF 3E FD ED 79 01 FD FF 3E 01 ED 79 01 FD BF 3E 00 ED 79 18 FE

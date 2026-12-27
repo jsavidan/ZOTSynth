@@ -135,8 +135,10 @@ pour le filtre SVF de la SPA-8913 est 1,75 MHz », recommandation filtrer
 à 1,75 MHz en amont du mixeur audio. ADR-HORLOGE action 3 (actée) :
 LUT Q2.30 à fs = 1 750 000 Hz.
 
-Conséquence pour l'oracle Z2 (proposition déposée en INBOX, en attente de
-confirmation Jérôme) :
+Conséquence pour l'oracle Z2 (**arbitrage Jérôme acté 27/12/2026 17:00**,
+INBOX `2026-12-27-reponse-cadence-svf.md`, ADR
+`MNS/specs/ADR-SVF-comparaison-tolerance.md` — cadence validée, point de
+comparaison = **option B : après décimation, avec tolérance**) :
 - **Filtre à 1 pas TPT par tick AY** (cadence = fA = 1 750 000 Hz),
   coefficients g/a1/a2/a3/k calculés à **fs = fA** ;
 - entrée du filtre à chaque tick : x = mix courant << 20 (sample-and-hold,
@@ -146,8 +148,16 @@ confirmation Jérôme) :
   sidecar documente fs_filter (1 750 000) et fs_export distincts + phase
   de décimation (valeur tenue au dernier pas ≤ t_k, même convention que
   l'échantillonnage Z1) ;
-- l'alignement de la décimation avec le point de comparaison FPGA reste
-  à arbitrer en S2/S3.
+- **point de comparaison acté (option B)** : comparaison des exports PCM
+  à fs_export **après décimation, avec tolérance** (pas d'alignement au
+  sample près oracle/FPGA) ; métriques = erreur absolue max par échantillon
+  (±N LSB) et/ou RMS relatif par vecteur, tolérance chiffrée à acter dans
+  la NOTE S2 (R1/R11) avant le premier build filtré, possiblement plus
+  large aux fréquences de coupure élevées (arrondi Q2.30 vs double) ;
+- l'oracle produit les métriques d'écart via `scripts/compare_pcm.py`
+  (max abs + RMS relatif entre deux exports PCM s16le) ;
+- **bit-identique T1-T3 préservé** (bypass debug, DAC brut) — sans rapport
+  avec la décimation du filtre.
 
 
 ## 5. Hypothèses (tranché par le contexte, sauf veto)
@@ -207,3 +217,37 @@ Discriminants pré-enregistrés : Q1 détermine le contrat de comparaison
 bit-à-bit Z2 (grille et signe) ; Q2 détermine la sémantique CLIP de
 l'oracle (et donc les vecteurs T7) ; Q3/Q4 figent la carte registres ;
 Q5 fige le livrable de dumps.
+
+## 8. Résultats de la grille W1-W10 (session Z2, 27/12/2026)
+
+| # | Verdict | Preuve mesurée |
+|---|---|---|
+| W1 | ✅ | make test 4 suites vertes (158/158, 58, 78/78, 207/207) ; log ZEXALL **byte-identique** à Z1 (SHA256 `8a3ef15f…a46d`, `cmp` OK) |
+| W2 | ✅ | 24/24 PCM bruts du replay SPA SHA256-identiques à `dumps-z1-regen/` (script + analyse) |
+| W3 | ✅ | reglog `spa_detect` : ID=$89 (×2), REV=$01, STATUS=$00, $14/$1A/$FF=$00, W stricts $10-$13=$00, $18=$00/$19=$00 ; 8 écritures tracées |
+| W4 | ✅ | tests unitaires `test_spa_registers` (défauts, bornes, masques, auto-effacement) + reglog |
+| W5 | ✅ | T5 mesuré : LP AC-RMS 29→125 (croissant, ≤2 inversions), HP 128→14 (décroissant), BP pic fenêtres 6-7 (CUTOFF 51/59, fc≈fT≈440 Hz), RES 59→458 ratio **7,8 ≈ 8** = Q(15)/Q(0) |
+| W6 | ✅ | §5 défauts : ton moyennes 127,9 (brut) / 127,5 (filtré), sauts >128 : 87→31, max filtré 254 ≤ 255 ; env forme 4 : filtré converge à 254 (brut tenu 255) — « audiblement transparent » mesuré |
+| W7 | ✅ | T7 : raw max 765 ; filtré max **4550 > rail 4096** (pas de clamp) ; 74 lectures STATUS : 35×$02 / 39×$00 alternées (sticky, auto-effacement, re-déclenchement) ; tests unitaires CLIP +/- |
+| W8 | ✅ | `test_filt_atomic` : écriture CUTOFF entre deux ticks visible au tick suivant, pas avant |
+| W9 | ✅ | `make clean && make all` 0 warning ; ZEXALL 67/67 EXIT=0 |
+| W10 | ✅ | double exécution `run_dumps_z2.sh` → manifestes payload (.pcm/.reglog) identiques ; analyse **111/111** (`analyse_dumps_z2.txt`) |
+
+Validations croisées oracle interne : coefficients du filtre C comparés à
+un modèle Python **indépendant** (spec §5.5) à 1e-12 ; 5 séquences de
+600 ticks reproduites à 1e-9 (`expected_filt.h`, `ay_test`).
+
+**Finding Z2 (nouveau, mesuré)** : l'excitation T7 par 3 canaux TON
+écrits séquentiellement n'est pas cohérente en phase (compteurs libres +
+parité de tone_op non contrôlée ; TP=0 = toggle à chaque fire) — mesuré :
+max brut 510 au lieu de 765, fondamentale annulée (dominante à 3×fT ≈
+8873 Hz). Le vecteur T7 utilise donc l'enveloppe partagée retriggée
+(cohérente par construction). À transmettre à MNS/S2-S3 pour le pilote
+Z80 et les vecteurs FPGA T7.
+
+**Arbitrage Jérôme 27/12 17:00 acté** (INBOX
+`2026-12-27-reponse-cadence-svf.md`, ADR-SVF-comparaison-tolerance) :
+cadence 1 pas TPT/tick AY validée ; comparaison oracle/FPGA **après
+décimation avec tolérance** (option B), métriques max abs + RMS relatif
+fournies par `scripts/compare_pcm.py`, grille chiffrée à acter en NOTE
+S2 ; bit-identique T1-T3 préservé.

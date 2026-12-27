@@ -164,3 +164,83 @@ Style MNS : mesuré/vérifié, chaque affirmation avec sa preuve.
 Z2 : registres étendus $10-$19 (spec §2-§4) + chaîne double mix → SVF TPT
 → VOLUME, CLIP sticky, export PCM filtré à côté du brut. Puis Z3 (UART
 MIDI simulée + programme de test Z80, assembleur à arbitrer).
+
+## Session Z2 — 27/12/2026 (branche `z2`)
+
+**Objet** : registres étendus SPA-8913 $10-$19 + chaîne audio double
+mix → SVF TPT → VOLUME + CLIP sticky + export PCM filtré, derrière le
+drapeau mode SPA (hors SPA : bit-identique Z1). NOTE préalable :
+`resultats/z2/NOTE-Z2.md` (arbitrages Q1-Q5 actés + ADR MNS appliqués).
+
+**Implémentation** (`ay.c`/`ay.h`, `aydump.c`, `Makefile`) :
+- mode SPA (`ay_set_spa_mode`) : index 8 bits (ADR-NC2), carte $10-$19
+  (`spa_read`/`spa_write`), défauts de reset spec §2, lectures W
+  strictes = 0, hors carte lu=0/écrit ignoré, $14 réservé, CUTOFF/VOLUME
+  >127 ignorés, RESONANCE masqué 7:4, CONFIG masqué, STATUS bit1=CLIP
+  sticky auto-effacé à la lecture, ID=$89, REV=$01, $18/$19 UART idle
+  (transport en Z3) ;
+- filtre SVF TPT en double, **1 pas par tick AY (fA = 1 750 000 Hz)**,
+  coefficients à fs=fA (ADR-HORLOGE action 3 + arbitrage Jérôme
+  27/12 17:00, ADR-SVF-comparaison-tolerance) ; capture atomique du
+  triplet à la frontière de tick ; CLIP par checkpoints double vs rails
+  Q2.30 ±4 (pas de clamp, l'oracle voit tout) ; VOLUME post-filtre
+  gain v/64 ;
+- export double : `<name>.pcm` (u16le brut) + `<name>_filt.pcm`
+  (s16le, y_int=floor(y×1024)) + `<name>.reglog` (CSV des accès
+  étendus) + sidecar JSON (fs_filter/fs_export distincts, SHA256) ;
+- `scripts/compare_pcm.py` : métriques d'écart (max abs, RMS relatif)
+  pour les comparaisons S2 (option B actée : comparaison après
+  décimation avec tolérance, grille chiffrée à acter en NOTE S2).
+
+**Vecteurs Z2** (`scripts/gen_dump_scripts_z2.py`, 8 scripts) :
+spa_detect (T4), spa_default_tone / spa_default_env (point de contrôle
+§5), spa_cutoff_sweep_lp/bp/hp + spa_res_sweep_bp (T5), spa_clip (T7).
+Protocole de lecture corrigé au passage : les données AY se lisent par
+**$FFFD** ($BFFD en lecture renvoie 0xFF, décodage core MiST).
+
+**Finding Z2 (mesuré)** : 3 canaux TON ne sont pas cohérents en phase
+lorsque les TP sont écrits séquentiellement — compteurs libres + parité
+de tone_op non contrôlée (TP=0 = toggle à chaque fire) → max brut 510
+au lieu de 765, fondamentale annulée (mesuré : dominante à 3×fT).
+Conséquence : le vecteur T7 utilise l'**enveloppe partagée** (3 canaux
+en mode enveloppe = même niveau simultanément, cohérent par
+construction), retriggée par écritures R13 alternées (formes 4/0,
+sémantique spec §6) à f ≈ 125 Hz ≈ fc(25) ≈ 123 Hz. À transmettre à
+S2/S3 : le futur pilote Z80 devra gérer cette cohérence de phase.
+
+**Vérifications (grille W1-W10, détail NOTE-Z2 §7)** :
+- W1/W9 : `make clean && make all` 0 warning ; make test 4 suites
+  (158/158, 58, 78/78, **207/207** dont 62 tests Z2) ; **log ZEXALL
+  byte-identique à Z1** (SHA256 `8a3ef15f…a46d`) ;
+- W2 : replay des 24 scripts Z1 en mode SPA → **24/24 PCM bruts
+  SHA256-identiques** à `resultats/z2/dumps-z1-regen/` ;
+- W3/W4 (T4) : reglog spa_detect — ID=$89 (×2), REV=$01, STATUS=$00,
+  W stricts/réservé/hors carte = 0, UART idle, 8 écritures tracées ;
+- W5 (T5) : LP AC-RMS 29→125 croissant, HP 128→14 décroissant, BP pic
+  fenêtres 6-7 (fc≈fT≈440 Hz), RES 59→458 (**ratio 7,8 ≈ Q(15)/Q(0)=8**) ;
+- W6 (§5) : défauts quasi transparents — ton : moyennes 127,9/127,5,
+  sauts >128 : 87→31 ; env forme 4 : filtré converge à 254 (brut 255) ;
+- W7 (T7) : raw max 765, **filtré max 4550 > rail 4096** (l'oracle voit
+  au-delà, pas de clamp), 74 lectures STATUS dont **35×$02 / 39×$00
+  alternées** (sticky + auto-effacement + re-déclenchement) ;
+- W8 : test unitaire capture atomique (écriture entre ticks visible au
+  tick suivant) ;
+- W10 : rejouabilité — manifestes payload (.pcm/.reglog) identiques en
+  double exécution ; analyse **111/111 contrôles**
+  (`resultats/z2/analyse_dumps_z2.txt`).
+
+**Livrables** : `resultats/z2/dumps/` (8 vectors × brut+filtré+reglog+
+sidecar + SHA256SUMS.txt), `resultats/z2/dumps-nonreg/` (24 replays SPA),
+`resultats/z2/dumps-z1-regen/` (24 dumps Z1 à fA=1,75 MHz),
+`resultats/z2/expected_filt.h` + `gen_expected_filt.py` (modèle Python
+indépendant : coefficients à 1e-12, séquences 600 ticks à 1e-9),
+`resultats/z2/zexall-z2.log`.
+
+**Transmis à MNS/S2-S3** : finding cohérence de phase des tons (ci-dessus) ;
+métriques d'écart prêtes (`compare_pcm.py`) en attendant la grille de
+tolérance chiffrée de la NOTE S2 ; cadence filtre 1 pas/tick validée des
+deux côtés.
+
+**Prochain jalon Z3** : UART MIDI simulée $18/$19 (RX/TX fichier/pipe) +
+programme de test Z80 — **assembleur à arbitrer avec Jérôme**
+(pasmo/z88dk/sjasmplus) en ouverture de session.

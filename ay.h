@@ -52,27 +52,61 @@ extern "C" {
 #define AY_MIX_MAX      765         /* 3 * 255 */
 #define AY_NUM_REGS     16
 
+/* SPA-8913 (Z2) : rails Q2.30 en unités réelles (spec AT2150A §5.6) */
+#define AY_Q30_RAIL_MAX  (4.0 - 1.0 / 1073741824.0)   /* 4 - 2^-30 */
+#define AY_Q30_RAIL_MIN  (-4.0)
+/* Scaling chaîne filtrée acté (Q1) : x = mix << 20, y_int = floor(y_reel * 1024) */
+#define AY_FILT_SHIFT    20
+#define AY_FILT_SCALE    1024.0                          /* 2^20 */
+
 /* Table DAC 32 entrées, copiée verbatim de YM2149.vhd (p_op_mixer) :
  * « measured outputs from a real chip for a single isolated channel
  *  into a 1K load ». Index = amplitude 5 bits (0..31). */
 extern const uint8_t ay_dac_table[32];
 
 typedef void (*AYSampleFn)(void *ctx, uint16_t mix);
+/* Callback échantillon filtré (mode SPA Z2) : y_int signé (grille unités
+ * DAC/mix, y_int = floor(y_réel * 1024), excursion bipolaire possible). */
+typedef void (*AYSampleFiltFn)(void *ctx, int32_t y_int);
+/* Callback reglog (mode SPA Z2) : accès registre étendu/hors carte.
+ * sample_idx = nombre d'échantillons déjà émis au moment de l'accès. */
+typedef void (*AYRegLogFn)(void *ctx, uint64_t sample_idx, int is_write,
+                           uint8_t index, uint8_t value);
 
 typedef struct AY {
     /* --- configuration --- */
     double fa;              /* horloge AY (rôle de ce_psg), Hz */
-    double sample_rate;     /* fs échantillonnage, 0 = désactivé */
-    AYSampleFn on_sample;   /* callback échantillon (mix u16) */
+    double sample_rate;     /* fs export-échantillonnage, 0 = désactivé */
+    AYSampleFn on_sample;   /* callback échantillon brut (mix u16) */
     void *on_sample_ctx;
-    uint8_t index_mask;     /* 0x0F en Z1 (VHDL addr(3:0)) */
+    AYSampleFiltFn on_sample_filt; /* callback échantillon filtré (SPA) */
+    void *on_sample_filt_ctx;
+    AYRegLogFn on_reg;      /* callback reglog registres étendus (SPA) */
+    void *on_reg_ctx;
+    uint8_t index_mask;     /* 0x0F hors SPA (VHDL addr(3:0)) ; 0xFF en SPA (ADR-NC2) */
     uint8_t ioa_in, iob_in; /* ports E/S (R14/R15), défaut 0 */
     int io_out_read_in;     /* défaut 1 (generic IO_OUT_READ_IN du VHDL) */
+
+    /* --- mode SPA-8913 (Z2) --- */
+    int spa_enabled;        /* 0 = mode Z1 strict (défaut, bit-identique) */
+    uint8_t spa_config;     /* $10 : MODE bits 2:1 (val & 0x06), défaut 0 = LP */
+    uint8_t spa_cutoff;     /* $11 : 0..127, défaut 127 */
+    uint8_t spa_resonance;  /* $12 : 0..15, défaut 0 */
+    uint8_t spa_volume;     /* $13 : 0..127, défaut 64 (gain v/64) */
+    uint8_t clip;           /* $15 bit1 : CLIP sticky, auto-effacé à la lecture STATUS */
+
+    /* --- filtre SVF TPT (mode SPA, cadence = 1 pas par tick AY, §4bis NOTE-Z2) --- */
+    double filt_ic1, filt_ic2;        /* intégrateurs (double, non clampés : oracle voit tout) */
+    double filt_a1, filt_a2, filt_a3, filt_k; /* coefficients cachés (fs = fA) */
+    uint8_t filt_cutoff, filt_resonance;     /* clé du cache de coefficients */
+    int filt_coeffs_valid;
+    double filt_y;           /* dernière sortie post-gain (réel, domaine Q2.30 ±4) */
 
     /* --- base de temps oracle (secondes) --- */
     double t;
     double next_tick_time;    /* prochain tick ENA (1/fA) */
-    double next_sample_time;  /* prochain échantillon (1/fs) */
+    double next_sample_time;  /* prochain échantillon export (1/fs) */
+    uint64_t sample_count;    /* échantillons export émis (index reglog) */
 
     /* --- registres + latch d'index --- */
     uint8_t regs[AY_NUM_REGS];
@@ -127,8 +161,17 @@ uint8_t ay_read(AY *ay);
 void ay_advance(AY *ay, double dt);
 
 /* Avance exactement d'un tick ENA (usage : tests unitaires et harnais à
- * pilotage direct). */
+ * pilotage direct). En mode SPA, enchaîne un pas de filtre SVF TPT. */
 void ay_step_tick(AY *ay);
+
+/* Active/désactive le mode SPA-8913 (Z2) : décodage index 8 bits
+ * (index_mask 0xFF, ADR-NC2), carte registres $10-$19, chaîne filtrée
+ * SVF TPT toujours active. Désactivé (défaut) = mode Z1 strict. */
+void ay_set_spa_mode(AY *ay, int enabled);
+
+/* Sortie filtrée courante convertie en entier export (Q1) :
+ * y_int = floor(filt_y * 1024), clampé s16. Hors SPA : 0. */
+int32_t ay_filt_output(AY *ay);
 
 /* Mix mono courant : somme des 3 dac_amp (0..765), recalculé depuis
  * l'état (simplification (b)). */
