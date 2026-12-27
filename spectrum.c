@@ -34,7 +34,14 @@
  */
 
 #include "spectrum.h"
+#include "ay.h"
 #include <string.h>
+
+/* Horloge CPU nominale du 48K (69888 T-states/frame à ~50,08 Hz).
+ * Base de temps du modèle AY : le temps machine fiable est
+ * frame_count * ZX_TSTATES_PER_FRAME + frame_tstates (la contention
+ * n'incrémente pas cpu.clocks). */
+#define ZX_CPU_HZ 3500000.0
 
 /* ===================================================================
  * COLOR PALETTE
@@ -218,6 +225,12 @@ static uint8_t zx_io_read(void *ctx, uint16_t port) {
     ZXSpectrum *zx = (ZXSpectrum *)ctx;
     zx_contend_io(zx, port);
 
+    /* AY optionnel (ZOTSynth Z1) : lecture $FFFD = données AY (masquages
+     * p_rdata) ; lecture $BFFD = 0xFF (comportement du core MiST :
+     * cpu_din = addr[14] ? sound_data : 8'hFF). */
+    if (zx->ay && port == 0xFFFD)
+        return ay_read(zx->ay);
+
     /* ULA port: any even address (bit 0 = 0). */
     if (!(port & 0x01)) {
         uint8_t result = 0x1F;  /* Start with all keys released (bits 0-4 high) */
@@ -253,6 +266,14 @@ static uint8_t zx_io_read(void *ctx, uint16_t port) {
 static void zx_io_write(void *ctx, uint16_t port, uint8_t val) {
     ZXSpectrum *zx = (ZXSpectrum *)ctx;
     zx_contend_io(zx, port);
+
+    /* AY optionnel (ZOTSynth Z1) : $FFFD = latch d'index, $BFFD = donnée.
+     * Décodage exact de ces deux ports (brief Z1) — sous-ensemble du
+     * décodage partiel du core (A15=1, A1=0, A0=1, A14 select/data). */
+    if (zx->ay) {
+        if (port == 0xFFFD) { ay_latch(zx->ay, val); return; }
+        if (port == 0xBFFD) { ay_write(zx->ay, val); return; }
+    }
 
     if (!(port & 0x01)) {
         zx->border_color = val & 0x07;
@@ -450,6 +471,24 @@ void zx_set_rom(ZXSpectrum *zx, const uint8_t *rom) {
  * FRAME EXECUTION
  * =================================================================== */
 
+/* Synchronise le modèle AY avec le temps machine (ZOTSynth Z1).
+ * Sans AY attaché : aucune opération (comportement d'origine strict). */
+static void zx_ay_sync(ZXSpectrum *zx) {
+    if (!zx->ay) return;
+    uint64_t now = (uint64_t)zx->frame_count * ZX_TSTATES_PER_FRAME +
+                   zx->frame_tstates;
+    if (now > zx->ay_last_tstates) {
+        ay_advance(zx->ay, (double)(now - zx->ay_last_tstates) / ZX_CPU_HZ);
+        zx->ay_last_tstates = now;
+    }
+}
+
+void zx_attach_ay(ZXSpectrum *zx, struct AY *ay) {
+    zx->ay = ay;
+    zx->ay_last_tstates = (uint64_t)zx->frame_count * ZX_TSTATES_PER_FRAME +
+                          zx->frame_tstates;
+}
+
 int zx_tick(ZXSpectrum *zx, int min_tstates) {
     uint32_t start = zx->frame_tstates;
 
@@ -459,6 +498,7 @@ int zx_tick(ZXSpectrum *zx, int min_tstates) {
         z80_step(&zx->cpu);
         uint32_t elapsed = (uint32_t)(zx->cpu.clocks - before);
         zx->frame_tstates += elapsed;
+        zx_ay_sync(zx);
 
         /* Render scanlines as we cross them. */
         if (zx->framebuffer) {
@@ -500,6 +540,7 @@ int zx_tick(ZXSpectrum *zx, int min_tstates) {
             zx->frame_tstates += int_tstates;
             zx->fb_next_line = 0;
             zx->beeper_event_count = 0;
+            zx_ay_sync(zx);
 
             return 1;
         }

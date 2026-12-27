@@ -4,10 +4,16 @@ LDFLAGS =
 SDL_CFLAGS = $(shell sdl2-config --cflags)
 SDL_LIBS = $(shell sdl2-config --libs)
 
-all: z80_test spectrum_test cpm_test cpmcon cpm_debug zxsdl
+all: z80_test spectrum_test cpm_test cpmcon cpm_debug zxsdl ay_test aydump
 
 z80_test: z80_test.c z80.c z80.h
 	$(CC) $(CFLAGS) -o z80_test z80_test.c z80.c $(LDFLAGS)
+
+ay_test: ay_test.c ay.c ay.h sha256.c sha256.h
+	$(CC) $(CFLAGS) -o ay_test ay_test.c ay.c sha256.c $(LDFLAGS)
+
+aydump: aydump.c ay.c ay.h spectrum.c spectrum.h z80.c z80.h rom.h sha256.c sha256.h
+	$(CC) $(CFLAGS) -o aydump aydump.c ay.c spectrum.c z80.c sha256.c $(LDFLAGS)
 
 spectrum_test: spectrum_test.c spectrum.c spectrum.h z80.c z80.h rom.h
 	$(CC) $(CFLAGS) -o spectrum_test spectrum_test.c spectrum.c z80.c $(LDFLAGS)
@@ -24,10 +30,11 @@ cpm_debug: cpm_debug.c cpm.c cpm.h z80.c z80.h
 zxsdl: zxsdl.c spectrum.c spectrum.h z80.c z80.h rom.h tzx.c tzx.h
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o zxsdl zxsdl.c spectrum.c z80.c tzx.c $(SDL_LIBS)
 
-test: z80_test spectrum_test cpm_test
+test: z80_test spectrum_test cpm_test ay_test
 	./z80_test
 	./spectrum_test
 	./cpm_test
+	./ay_test
 
 fulltest: z80_test spectrum_test
 	./z80_test
@@ -36,6 +43,6 @@ fulltest: z80_test spectrum_test
 	./spectrum_test
 
 clean:
-	rm -rf z80_test spectrum_test cpm_test cpmcon zxsdl *.o *.dSYM
+	rm -rf z80_test spectrum_test cpm_test cpmcon cpm_debug zxsdl ay_test aydump *.o *.dSYM
 
 .PHONY: all test fulltest clean

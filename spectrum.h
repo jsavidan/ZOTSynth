@@ -41,6 +41,10 @@
 #include "z80.h"
 #include <stdint.h>
 
+/* AY-3-8912/YM2149 optionnel (ZOTSynth, jalon Z1) : modèle dans ay.h.
+ * Déclaré en avant ici pour ne pas coupler spectrum.h à ay.h. */
+struct AY;
+
 /* ===================================================================
  * CONSTANTS
  * =================================================================== */
@@ -122,6 +126,12 @@ typedef struct ZXSpectrum {
     ZXBeeperEvent beeper_events[ZX_MAX_BEEPER_EVENTS];
     int beeper_event_count;
     int16_t audio_buffer[ZX_AUDIO_SAMPLES]; /* PCM output for current frame */
+
+    /* AY optionnel (ZOTSynth Z1) : NULL = comportement d'origine strict
+     * (bit-identique). Si non-NULL, les ports $FFFD/$BFFD sont décodés et
+     * le modèle avance avec le temps machine à chaque zx_tick(). */
+    struct AY *ay;
+    uint64_t ay_last_tstates;   /* interne : dernier temps machine synchronisé */
 } ZXSpectrum;
 
 /* ===================================================================
@@ -206,5 +216,15 @@ void zx_set_framebuffer(ZXSpectrum *zx, uint8_t *rgb);
 /* Load a .z80 snapshot file. Returns 0 on success, -1 on error.
  * Supports v1, v2, and v3 formats. 48K snapshots only. */
 int zx_load_z80(ZXSpectrum *zx, const uint8_t *data, int size);
+
+/* --- AY optionnel (ZOTSynth Z1) ------------------------------------- */
+
+/* Attache un modèle AY (ay.h) à la machine : active le décodage des ports
+ * $FFFD (latch) / $BFFD (donnée) dans zx_io_read/zx_io_write et l'avance
+ * du modèle avec le temps machine dans zx_tick(). Sans attachement
+ * (défaut), le comportement est bit-identique à l'original.
+ * L'AY doit avoir été créé par ay_create() ; il reste propriété de
+ * l'appelant. */
+void zx_attach_ay(ZXSpectrum *zx, struct AY *ay);
 
 #endif /* SPECTRUM_H */

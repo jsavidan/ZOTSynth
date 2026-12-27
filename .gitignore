@@ -9,3 +9,5 @@ misc/
 cpm_test
 cpmcon
 cpm_debug
+ay_test
+aydump
