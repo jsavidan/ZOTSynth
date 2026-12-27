@@ -837,3 +837,13 @@ zexall-z11.log), `scripts/z11/` (4 outils).
 (10 vecteurs filtrés prêts, outil compare_filt_s2.py auto-testé 5/5,
 grille R11) + question unique sur le format d'export FPGA attendu pour
 H2. Consigné NOTE-Z11 §7.
+
+**Post-scriptum Z10 (27/12/2026 ~22:15)** : réponse MNS/S1b au thread
+INBOX — recroisement confirmé des deux côtés (0 PLATEAU, 0 AUTRE,
+27/27), classe **DEMARRAGE documentée côté MNS** (CONVENTIONS.md §7 :
+liste close {H6B, LAG1, DEMARRAGE}, fenêtre i ≤ 8 ≈ 187 µs, power-up
+Z9 ; spec §6ter propagée ; commit MNS `93d129e` — définition identique
+au classifieur Z7 corrigé). Taxonomie `compare_pcm.py` à aligner de
+façon additive côté S1b. **Point S1b clos des deux côtés.** Réponse
+S2 au thread Z11 (format export FPGA H2) toujours en attente.
+Consigné NOTE-Z10 §8.

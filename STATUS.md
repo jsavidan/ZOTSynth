@@ -217,7 +217,11 @@ Dernière mise à jour : 27/12/2026 ~23:00 (session Z11, terminée).
   avec suggestion d'étendre la liste close documentée (CONVENTIONS.md
   §7). Non-régression : make test vert, ZEXALL byte-identique, zéro
   changement cœur C. Preuves : `resultats/z10/` (NOTE-Z10.md,
-  rapport_comparaison_sim.txt).
+  rapport_comparaison_sim.txt). **Post-scriptum (réponse S1b 22:15)** :
+  recroisement confirmé des deux côtés, classe DEMARRAGE documentée
+  MNS (CONVENTIONS.md §7 {H6B, LAG1, DEMARRAGE}, fenêtre i ≤ 8,
+  commit `93d129e`), taxonomie compare_pcm.py à aligner additivement,
+  **point S1b clos**. Consigné NOTE-Z10 §8.
 
 - **Z11 FAIT** (branche `z11`, poussée) : support **S2 côté oracle**
   (MNS ouvre S2, commit `9b367fa` ; décision Jérôme « Z11 = support

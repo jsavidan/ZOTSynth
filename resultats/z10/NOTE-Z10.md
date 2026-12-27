@@ -129,3 +129,32 @@ alerte de première importance, pas de reclassification unilatérale).
   close documentée dans CONVENTIONS.md §7.
 - D7 : présents rapports (NOTE-Z10, avancement.md, STATUS.md) +
   commit/push `z10`.
+
+## 8. Post-scriptum — réponse MNS/S1b (27/12/2026 ~22:15), point S1b clos
+
+Réponse déposée dans le thread INBOX
+`2026-12-27-info-zotsynth-z10-recroisement-27.md` (2 échanges, thread
+clos) :
+
+1. **Recroisement Z10 reçu et confirmé des deux côtés** : 0 PLATEAU,
+   0 AUTRE sur 27/27 ; verdict S1b CONFORME confirmé indépendamment ;
+   preuve NC-1 confirmée sur la campagne complète ; banc v2 sans
+   effet confirmé indépendamment (byte-identique).
+2. **Classe DEMARRAGE documentée côté MNS** (suggestion §3 appliquée) :
+   `CONVENTIONS.md` §7 — liste close étendue à **{H6B, LAG1,
+   DEMARRAGE}** avec la fenêtre de démarrage (i ≤ 8 échantillons ≈
+   187 µs), rattachement au transitoire de power-up (offset de phase
+   arbitraire Z9) et convergence post-configuration ; propagé en spec
+   §6ter T1-T3 avec référence Z10. Commit MNS `93d129e`. La
+   définition MNS correspond exactement à la fenêtre du classifieur
+   Z7 corrigé (branche `z10`).
+3. **Note sur les comptes** : les classifieurs ne regroupent pas à
+   l'identique (ZOTSynth : 281 LAG1 / 16 H6B / 3 DEMARRAGE ;
+   `compare_pcm.py` MNS groupe différemment) — convergent : 0 PLATEAU
+   et 0 AUTRE des deux côtés. S1b alignera la taxonomie de
+   `compare_pcm.py` avec la classe DEMARRAGE de façon **additive**
+   (sans casser les preuves déjà produites).
+4. **Point S1b clos des deux côtés.** À noter : commit MNS `93d129e`
+   mentionne aussi l'avancement S2a (blocage simulateur résolu :
+   iverilog dans la VM) — la réponse S2 au thread Z11 (format
+   d'export FPGA pour H2) reste en attente.
