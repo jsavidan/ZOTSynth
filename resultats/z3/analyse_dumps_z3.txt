@@ -1,0 +1,4 @@
+INFO T9 rate : 20 octets RX à 320 µs → 18 écholés, 2 perdus silencieusement (driver polling-echo)
+---
+Total: 80 contrôles, 0 échecs
+rc=0

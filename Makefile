@@ -36,6 +36,7 @@ test: z80_test spectrum_test cpm_test ay_test
 	./spectrum_test
 	./cpm_test
 	./ay_test
+	python3 scripts/test_z80asm.py
 
 fulltest: z80_test spectrum_test
 	./z80_test

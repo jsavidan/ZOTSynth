@@ -1,0 +1,85 @@
+# uart_t9_burst — T9 — overrun burst : 3 octets RX au même instant (rxgap_us 0) → 1 lu, 2 perdus silencieusement, aucun flag d'overrun
+# Généré par scripts/gen_dump_scripts_z3.py (ZOTSynth Z3).
+# Programme : scripts/z3/pilote.asm assemblé par scripts/z80asm.py
+# (assembleur custom Python, arbitrage Jérôme 27/12/2026).
+# Listing de l'assembleur :
+#   8000  F3                   start:  di
+#   8001  31 00 F0             ld sp, 0xF000
+#   8004  3E 16                detect: ld a, 0x16
+#   8006  CD 5C 80             call rd_reg
+#   8009  FE 89                cp 0x89
+#   800B  20 F7                jr nz, detect
+#   800D  3E 10                ld a, 0x10
+#   800F  1E 00                ld e, 0x00
+#   8011  CD 67 80             call wr_reg               ; CONFIG = LP
+#   8014  3E 11                ld a, 0x11
+#   8016  1E 40                ld e, 64
+#   8018  CD 67 80             call wr_reg               ; CUTOFF = 64
+#   801B  3E 12                ld a, 0x12
+#   801D  1E 04                ld e, 4
+#   801F  CD 67 80             call wr_reg               ; RESONANCE = 4
+#   8022  3E 13                ld a, 0x13
+#   8024  1E 40                ld e, 64
+#   8026  CD 67 80             call wr_reg               ; VOLUME = 64
+#   8029  3E 90                ld a, 0x90
+#   802B  CD 73 80             call tx_byte
+#   802E  3E 3C                ld a, 0x3C
+#   8030  CD 73 80             call tx_byte
+#   8033  3E 40                ld a, 0x40
+#   8035  CD 73 80             call tx_byte
+#   8038  CD 85 80             loop:   call rx_byte              ; A = octet reçu (bloquant)
+#   803B  CD 73 80             call tx_byte              ; écho immédiat (A préservé)
+#   803E  FE 90                cp 0x90                   ; Note On canal 1 ?
+#   8040  20 F6                jr nz, loop
+#   8042  CD 85 80             call rx_byte              ; note
+#   8045  CD 73 80             call tx_byte              ; écho note
+#   8048  5F                   ld e, a
+#   8049  3E 11                ld a, 0x11
+#   804B  CD 67 80             call wr_reg               ; CUTOFF = note (0..127)
+#   804E  CD 85 80             call rx_byte              ; vélocité
+#   8051  CD 73 80             call tx_byte              ; écho vélocité
+#   8054  5F                   ld e, a
+#   8055  3E 13                ld a, 0x13
+#   8057  CD 67 80             call wr_reg               ; VOLUME = vélocité (gain v/64)
+#   805A  18 DC                jr loop
+#   805C  01 FD FF             rd_reg: ld bc, 0xFFFD
+#   805F  ED 79                out (c), a
+#   8061  01 FD FF             ld bc, 0xFFFD
+#   8064  ED 78                in a, (c)
+#   8066  C9                   ret
+#   8067  01 FD FF             wr_reg: ld bc, 0xFFFD
+#   806A  ED 79                out (c), a
+#   806C  01 FD BF             ld bc, 0xBFFD
+#   806F  7B                   ld a, e
+#   8070  ED 79                out (c), a
+#   8072  C9                   ret
+#   8073  F5                   tx_byte: push af
+#   8074  3E 19                tx_wait: ld a, 0x19
+#   8076  CD 5C 80             call rd_reg
+#   8079  E6 02                and 0x02                  ; TXBUSY ?
+#   807B  20 F7                jr nz, tx_wait
+#   807D  F1                   pop af
+#   807E  5F                   ld e, a
+#   807F  3E 18                ld a, 0x18
+#   8081  CD 67 80             call wr_reg
+#   8084  C9                   ret
+#   8085  3E 19                rx_byte: ld a, 0x19
+#   8087  CD 5C 80             call rd_reg
+#   808A  E6 01                and 0x01                  ; RXRDY ?
+#   808C  28 F7                jr z, rx_byte
+#   808E  3E 18                ld a, 0x18
+#   8090  CD 5C 80             call rd_reg
+#   8093  C9                   ret
+# Attendu : seul 0x11 est lu/écholé ; sidecar rx_lost = 2 ; MSTATUS ne montre jamais de bit au-delà de RXRDY/TXBUSY (perte silencieuse, spec §3bis buffer 1 octet).
+name uart_t9_burst
+desc T9 — overrun burst : 3 octets RX au même instant (rxgap_us 0) → 1 lu, 2 perdus silencieusement, aucun flag d'overrun
+load 0x8000
+duration_ms 20
+fa 1750000
+fs 48000
+spa 1
+rxfile scripts/dumps-z3/rx/burst.mid
+txfile uart_t9_burst.mid
+rxdelay_ms 5
+rxgap_us 0
+hex F3 31 00 F0 3E 16 CD 5C 80 FE 89 20 F7 3E 10 1E 00 CD 67 80 3E 11 1E 40 CD 67 80 3E 12 1E 04 CD 67 80 3E 13 1E 40 CD 67 80 3E 90 CD 73 80 3E 3C CD 73 80 3E 40 CD 73 80 CD 85 80 CD 73 80 FE 90 20 F6 CD 85 80 CD 73 80 5F 3E 11 CD 67 80 CD 85 80 CD 73 80 5F 3E 13 CD 67 80 18 DC 01 FD FF ED 79 01 FD FF ED 78 C9 01 FD FF ED 79 01 FD BF 7B ED 79 C9 F5 3E 19 CD 5C 80 E6 02 20 F7 F1 5F 3E 18 CD 67 80 C9 3E 19 CD 5C 80 E6 01 28 F7 3E 18 CD 5C 80 C9

@@ -43,6 +43,7 @@
 #define AY_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -72,6 +73,14 @@ typedef void (*AYSampleFiltFn)(void *ctx, int32_t y_int);
  * sample_idx = nombre d'échantillons déjà émis au moment de l'accès. */
 typedef void (*AYRegLogFn)(void *ctx, uint64_t sample_idx, int is_write,
                            uint8_t index, uint8_t value);
+
+/* UART MIDI (Z3, spec §3bis) : 31250 bauds, trame 10 bits (start + 8
+ * données + stop) → temps d'émission d'un octet = 10/31250 = 320 µs. */
+#define AY_UART_BYTE_S   (10.0 / 31250.0)
+
+/* Callback émission TX (UART attaché) : octet émis, t_debut/t_fin en
+ * secondes sur l'axe ay->t (origine = reset). */
+typedef void (*AYTxFn)(void *ctx, uint8_t byte, double t_debut, double t_fin);
 
 typedef struct AY {
     /* --- configuration --- */
@@ -132,6 +141,21 @@ typedef struct AY {
     uint8_t  env_vol;        /* 5 bits (0..31) */
     uint8_t  env_inc;        /* 1 = monte, 0 = descend */
     uint8_t  env_hold;
+
+    /* --- UART MIDI (Z3, spec §3bis) — actif seulement si ay_uart_attach
+     * a été appelé ; sinon comportement idle Z2 strict (bit-identique) --- */
+    int uart_attached;
+    uint8_t rx_buf;          /* octet RX (buffer 1 octet, spec §3bis) */
+    int rx_rdy;              /* RXRDY = MSTATUS bit0 */
+    double tx_end;           /* fin d'émission TX ; TXBUSY = (t < tx_end) */
+    const uint8_t *rx_data;  /* octets à injecter (possédés par l'appelant) */
+    size_t rx_len, rx_index;
+    double rx_delay;         /* instant 1re arrivée RX (axe ay->t) */
+    double rx_interval;      /* gap entre arrivées RX (s) ; 0 = burst (même instant) */
+    double rx_next_time;     /* prochaine arrivée RX due */
+    uint64_t rx_lost;        /* pertes silencieuses (overrun buffer 1 octet) */
+    AYTxFn on_tx;            /* callback par octet émis (NULL = TX muet) */
+    void *on_tx_ctx;
 } AY;
 
 /* Crée un AY à l'horloge fa (AY_DEFAULT_FA si fa <= 0). */
@@ -176,6 +200,18 @@ int32_t ay_filt_output(AY *ay);
 /* Mix mono courant : somme des 3 dac_amp (0..765), recalculé depuis
  * l'état (simplification (b)). */
 uint16_t ay_mix(AY *ay);
+
+/* Attache l'UART MIDI simulé (Z3, spec §3bis). rx = octets à injecter
+ * (NULL et/ou rx_len 0 = pas de RX), rx_delay_s = instant de la première
+ * arrivée sur l'axe ay->t (origine = reset), rx_interval_s = gap entre
+ * arrivées (AY_UART_BYTE_S = 320 µs = cadence MIDI réelle ; 0 = burst,
+ * tous les octets au même instant — vecteur overrun T9). on_tx = callback
+ * par octet émis (NULL = TX muet mais TXBUSY simulé). L'UART est idle au
+ * reset (RXRDY=0, TXBUSY=0).
+ * Sans attache : $18 lu = 0, $19 = $00, écriture $18 droppée (idle Z2). */
+void ay_uart_attach(AY *ay, const uint8_t *rx, size_t rx_len,
+                    double rx_delay_s, double rx_interval_s,
+                    AYTxFn on_tx, void *on_tx_ctx);
 
 #ifdef __cplusplus
 }

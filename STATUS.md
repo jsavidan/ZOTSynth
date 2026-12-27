@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~17:45 (session Z2, terminée).
+Dernière mise à jour : 27/12/2026 ~18:30 (session Z3, terminée).
 
 ## État vrai
 
@@ -37,20 +37,36 @@ Dernière mise à jour : 27/12/2026 ~17:45 (session Z2, terminée).
 - Commit amont figé : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`
   (branche `main` locale inchangée).
 
-## Prochaine action (Z3)
+- **Z3 FAIT** (branche `z3`, poussée) : UART MIDI simulée $18/$19
+  (spec §3bis) + pilote Z80 prototype. Modèle : 320 µs/octet exact
+  (10 bits/31250), TXBUSY pollable, RX buffer 1 octet à perte
+  silencieuse (rx_lost sidecar), RXRDY effacé à la lecture $18, UART
+  attaché seulement si clés rxfile/txfile (sinon idle Z2 bit-identique).
+  Assembleur **custom Python** `scripts/z80asm.py` (arbitrage Jérôme :
+  pasmo/sjasmplus indisponibles) + `scripts/test_z80asm.py` 100/100
+  intégré à `make test`. Pilote `scripts/z3/pilote.asm` (148 octets) :
+  détect ID=$89, init filtre, trame de démarrage, drain RX + écho TX,
+  Note On → note→CUTOFF / vélocité→VOLUME. 5 vecteurs
+  (`resultats/z3/dumps/`, analyse **80/80**) : T8 (émissions 320,000 µs
+  exactes), T9 echo (6/6), T9 burst (2 perdus silencieusement, pas de
+  flag), T9 rate (20 octets à 320 µs → 18 écholés/2 perdus : le driver
+  polling-echo ne tient pas le full-duplex à cadence réelle), pilote
+  (mapping prouvé au reglog). ay_test **238/238** (31 tests UART) ;
+  ZEXALL byte-identique à Z1 ; non-régression X1/X2 : manifestes Z2
+  identiques à HEAD ; rejouabilité prouvée. Grille X : 8/8 (NOTE-Z3 §8).
 
-UART MIDI simulée $18/$19 : RX alimenté par fichier/pipe d'octets MIDI,
-TX écrit vers fichier/pipe (pas de CoreMIDI en Z3) ; MSTATUS/RXRDY/
-TXBUSY sémantiques spec §3 ; programme de test Z80 minimal (lit $19,
-draine $18, écrit les registres du filtre) — prototype du futur pilote
-instrument. **Assembleur à arbitrer avec Jérôme en ouverture de session**
-(pasmo / z88dk / sjasmplus).
+## Prochain jalon (Z4 — à définir avec Jérôme)
+
+Candidats : T10 (mux MIDI_OUT) quand le drapeau « $18/$19 touché depuis
+reset » sera acté côté MNS en S3 (différé par arbitrage 27/12) ; passe
+turbo 56 MHz des vecteurs (spec §6ter : PCM bit-identiques 3,5/56 MHz) ;
+consolidation du pilote instrument (drain RX en interruption — constat
+Z3 : un polling-echo séquentiel perd des octets à 31250 bauds).
 
 Points transmis à MNS/S2-S3 : finding Z2 « cohérence de phase des 3
-canaux TON » (compteurs libres + parité tone_op non contrôlée →
-fondamentale annulable ; le vecteur T7 oracle utilise l'enveloppe
-partagée retriggée, cohérente par construction) ; vecteurs T5/T7
-oracle prêts pour la comparaison filtrée S2.
+canaux TON » (le vecteur T7 oracle utilise l'enveloppe partagée
+retriggerée) ; constat Z3 driver polling-echo ; vecteurs T5/T7/T8/T9
+oracle prêts pour les comparaisons FPGA.
 
 ## Décisions actées (rappel)
 
@@ -73,6 +89,14 @@ oracle prêts pour la comparaison filtrée S2.
 - Protocole Z80 AY : écriture select $FFFD puis donnée $BFFD ;
   **lecture des données par $FFFD** ($BFFD en lecture = 0xFF, décodage
   core MiST).
+- Z3 (27/12/2026) : UART MIDI — 320 µs/octet exact (10 bits/31250) ;
+  écriture $18 pendant TXBUSY ignorée (spec : indéfini, choix documenté) ;
+  RX gap paramétrique (`rxgap_us`, défaut 320, 0 = burst) ; perte
+  silencieuse buffer 1 octet sans flag (rx_lost sidecar) ; UART attaché
+  seulement si clés rxfile/txfile présentes ; assembleur custom Python
+  (pasmo/sjasmplus indisponibles) ; T10 mux DIFFÉRÉ (arbitrage Jérôme,
+  drapeau à définir en S3) ; formats TX = octets bruts + txlog CSV,
+  RX = octets bruts + clés script (arbitrage Q2).
 - Z2 (27/12/2026) : registres SPA — lectures W ($10-$13) = 0 ; MODE=3→LP ;
   RESONANCE bits 7:4 masqués ; $14 réservé lu=0/écrit ignoré ;
   CUTOFF/VOLUME >127 ignorés ; STATUS bit1=CLIP sticky auto-effacé à la
@@ -89,9 +113,9 @@ oracle prêts pour la comparaison filtrée S2.
 - **S2 (côté MNS)** : grille de tolérance chiffrée (max abs / RMS rel.)
   pour la comparaison filtrée oracle/FPGA — NOTE S2 (R1/R11) avant le
   premier build filtré.
-- **Z3** : assembleur pour le programme de test Z80 (pasmo / z88dk /
-  sjasmplus) — à trancher en ouverture de Z3.
-- **Z3** : CoreMIDI plus tard ou jamais (Z3 = fichiers/pipes seulement).
+- **Z4** : objet du prochain jalon à définir avec Jérôme (candidats en
+  « Prochain jalon » ci-dessus).
+- **CoreMIDI** : plus tard ou jamais (Z3 = fichiers seulement).
 - **SSH GitHub** : enregistrer une clé pour rétablir le push SSH.
 
 ## Repères
@@ -105,7 +129,12 @@ oracle prêts pour la comparaison filtrée S2.
   replays SPA, `dumps-z1-regen/` 24 dumps Z1 à 1,75 MHz,
   `analyse_dumps_z2.txt` 111/111, `zexall-z2.log`, `expected_filt.h` +
   `gen_expected_filt.py`).
-- Build : `make all` (8 binaires), `make test` (4 suites),
-  `./z80_test --zexall`, `bash scripts/run_dumps.sh`,
-  `bash scripts/run_dumps_z2.sh`, `python3 scripts/analyze_dumps.py`,
-  `python3 scripts/analyze_dumps_z2.py`, `python3 scripts/compare_pcm.py`.
+- Build : `make all` (8 binaires), `make test` (4 suites C + test
+  assembleur), `./z80_test --zexall`, `bash scripts/run_dumps.sh`,
+  `bash scripts/run_dumps_z2.sh`, `bash scripts/run_dumps_z3.sh`,
+  `python3 scripts/analyze_dumps.py`, `python3 scripts/analyze_dumps_z2.py`,
+  `python3 scripts/analyze_dumps_z3.py`, `python3 scripts/compare_pcm.py`,
+  `python3 scripts/test_z80asm.py`, `python3 scripts/z80asm.py`.
+- Preuves Z3 : `resultats/z3/` (NOTE-Z3.md, `dumps/` 5 vecteurs UART +
+  TX/txlog/reglog/sidecars, `analyse_dumps_z3.txt` 80/80,
+  `zexall-z3.log`).

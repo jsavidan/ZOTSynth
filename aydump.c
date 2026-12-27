@@ -82,10 +82,42 @@ static void on_reg(void *ctx, uint64_t sample_idx, int is_write,
                 index, value);
 }
 
+/* UART MIDI (Z3) : configuration issue des clés de script rxfile/txfile/
+ * rxdelay_ms/rxgap_us (arbitrage Q2 NOTE-Z3 : octets bruts + clés script ;
+ * rxgap_us = 0 → burst, tous les octets au même instant). */
+typedef struct {
+    char rxfile[1024];
+    char txfile[1024];
+    double rxdelay_ms;
+    double rxgap_us;      /* défaut 320 (cadence MIDI réelle) ; 0 = burst */
+    int present;          /* au moins une clé UART présente */
+} UartCfg;
+
+/* Callback TX (Z3) : écrit l'octet dans le fichier TX (octets bruts) et
+ * une ligne dans le txlog CSV (sample,octet,t_debut_us,t_fin_us) — preuve
+ * T8 du timing 31250 bauds / trame 10 bits. */
+typedef struct {
+    FILE *txfile;
+    FILE *txlog;
+    AY *ay;
+    uint64_t tx_count;
+} TxCtx;
+
+static void on_tx_dump(void *ctx, uint8_t byte, double t_debut, double t_fin) {
+    TxCtx *t = (TxCtx *)ctx;
+    if (t->txfile) fputc(byte, t->txfile);
+    if (t->txlog)
+        fprintf(t->txlog, "%llu,%02X,%.3f,%.3f\n",
+                (unsigned long long)t->ay->sample_count, byte,
+                t_debut * 1e6, t_fin * 1e6);
+    t->tx_count++;
+}
+
 static int parse_script(const char *path, char *name, size_t namesz,
                         uint32_t *load_addr, uint8_t *hex, size_t *hexlen,
                         double *duration_ms, double *fa, double *fs,
-                        char *desc, size_t descsz, int *spa) {
+                        char *desc, size_t descsz, int *spa,
+                        UartCfg *uart) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
     /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
@@ -94,6 +126,8 @@ static int parse_script(const char *path, char *name, size_t namesz,
     *load_addr = 0x8000; *hexlen = 0; *duration_ms = 100;
     *fa = AY_DEFAULT_FA; *fs = 48000; *spa = 0;
     name[0] = '\0'; desc[0] = '\0';
+    memset(uart, 0, sizeof(*uart));
+    uart->rxgap_us = 320.0;   /* cadence MIDI réelle 31250 bauds */
     while (fgets(line, sizeof(line), f)) {
         size_t linelen = strlen(line);
         if (linelen == sizeof(line) - 1 && line[linelen - 1] != '\n') {
@@ -139,6 +173,18 @@ static int parse_script(const char *path, char *name, size_t namesz,
             snprintf(desc, descsz, "%s", val);
         } else if (strcmp(key, "spa") == 0) {
             *spa = atoi(val) ? 1 : 0;
+        } else if (strcmp(key, "rxfile") == 0) {
+            snprintf(uart->rxfile, sizeof(uart->rxfile), "%s", val);
+            uart->present = 1;
+        } else if (strcmp(key, "txfile") == 0) {
+            snprintf(uart->txfile, sizeof(uart->txfile), "%s", val);
+            uart->present = 1;
+        } else if (strcmp(key, "rxdelay_ms") == 0) {
+            uart->rxdelay_ms = strtod(val, NULL);
+            uart->present = 1;
+        } else if (strcmp(key, "rxgap_us") == 0) {
+            uart->rxgap_us = strtod(val, NULL);
+            uart->present = 1;
         }
     }
     fclose(f);
@@ -178,9 +224,15 @@ int main(int argc, char **argv) {
     uint32_t load_addr; uint8_t hex[MAX_HEX]; size_t hexlen;
     double duration_ms, fa, fs;
     int spa = 0;
+    UartCfg uart;
     if (parse_script(script_path, name, sizeof(name), &load_addr, hex, &hexlen,
-                     &duration_ms, &fa, &fs, desc, sizeof(desc), &spa) != 0)
+                     &duration_ms, &fa, &fs, desc, sizeof(desc), &spa,
+                     &uart) != 0)
         return 1;
+    if (uart.present && !spa) {
+        fprintf(stderr, "aydump: clés UART (rxfile/txfile/...) requièrent spa 1\n");
+        return 1;
+    }
     if (getenv("ZOTSYNTH_SPA") && atoi(getenv("ZOTSYNTH_SPA")))
         spa = 1;   /* forçage ligne de commande/environnement (replays) */
 
@@ -203,6 +255,44 @@ int main(int argc, char **argv) {
         snprintf(reglog_path, sizeof(reglog_path), "%s/%s.reglog", outdir, name);
         g_reglog = fopen(reglog_path, "w");
         if (!g_reglog) { fprintf(stderr, "aydump: cannot write %s\n", reglog_path); return 1; }
+    }
+
+    /* UART MIDI simulé (Z3) : attache seulement si des clés UART sont
+     * présentes — sinon comportement idle Z2 strict (bit-identique). */
+    uint8_t *rx_data = NULL;
+    size_t rx_len = 0;
+    TxCtx txctx = {0};
+    char txfile_path[1024] = "", txlog_path[1024] = "";
+    if (uart.present) {
+        if (uart.rxfile[0]) {
+            FILE *rf = fopen(uart.rxfile, "rb");
+            if (!rf) { fprintf(stderr, "aydump: cannot open %s\n", uart.rxfile); return 1; }
+            fseek(rf, 0, SEEK_END);
+            long sz = ftell(rf);
+            fseek(rf, 0, SEEK_SET);
+            if (sz > 0) {
+                rx_data = malloc((size_t)sz);
+                if (!rx_data || fread(rx_data, 1, (size_t)sz, rf) != (size_t)sz) {
+                    fprintf(stderr, "aydump: cannot read %s\n", uart.rxfile);
+                    return 1;
+                }
+                rx_len = (size_t)sz;
+            }
+            fclose(rf);
+        }
+        if (uart.txfile[0]) {
+            snprintf(txfile_path, sizeof(txfile_path), "%s/%s",
+                     outdir, strrchr(uart.txfile, '/') ? strrchr(uart.txfile, '/') + 1
+                                                       : uart.txfile);
+            txctx.txfile = fopen(txfile_path, "wb");
+            if (!txctx.txfile) { fprintf(stderr, "aydump: cannot write %s\n", txfile_path); return 1; }
+            snprintf(txlog_path, sizeof(txlog_path), "%s/%s.txlog", outdir, name);
+            txctx.txlog = fopen(txlog_path, "w");
+            if (!txctx.txlog) { fprintf(stderr, "aydump: cannot write %s\n", txlog_path); return 1; }
+        }
+        txctx.ay = ay;
+        ay_uart_attach(ay, rx_data, rx_len, uart.rxdelay_ms / 1000.0,
+                       uart.rxgap_us / 1e6, on_tx_dump, &txctx);
     }
 
     /* Charge le programme Z80 en RAM et place PC/SP. Le programme commence
@@ -262,6 +352,9 @@ int main(int argc, char **argv) {
         if (g_reglog) { fclose(g_reglog); g_reglog = NULL; }
     }
 
+    if (txctx.txfile) fclose(txctx.txfile);
+    if (txctx.txlog) fclose(txctx.txlog);
+
     char pcm_sha[65], script_sha[65], reglog_sha[65] = "";
     sha256_file(pcm_path, pcm_sha);
     sha256_file(script_path, script_sha);
@@ -308,7 +401,30 @@ int main(int argc, char **argv) {
     } else {
         fprintf(f, "  \"spa\": false,\n");
     }
-    fprintf(f, "  \"generator\": \"aydump (ZOTSynth %s)\",\n", spa ? "Z2" : "Z1");
+    if (uart.present) {
+        char rx_sha[65] = "", tx_sha[65] = "", txlog_sha[65] = "";
+        if (uart.rxfile[0]) sha256_file(uart.rxfile, rx_sha);
+        if (txfile_path[0]) sha256_file(txfile_path, tx_sha);
+        if (txlog_path[0]) sha256_file(txlog_path, txlog_sha);
+        fprintf(f, "  \"uart\": true,\n");
+        fprintf(f, "  \"uart_baud\": 31250,\n");
+        fprintf(f, "  \"rx_file\": \"%s\",\n", uart.rxfile);
+        fprintf(f, "  \"rx_sha256\": \"%s\",\n", rx_sha);
+        fprintf(f, "  \"rx_bytes\": %zu,\n", rx_len);
+        fprintf(f, "  \"rx_delay_ms\": %.3f,\n", uart.rxdelay_ms);
+        fprintf(f, "  \"rx_gap_us\": %.3f,\n", uart.rxgap_us);
+        fprintf(f, "  \"rx_lost\": %llu,\n", (unsigned long long)ay->rx_lost);
+        fprintf(f, "  \"tx_file\": \"%s\",\n",
+                txfile_path[0] ? strrchr(txfile_path, '/') + 1 : "");
+        fprintf(f, "  \"tx_sha256\": \"%s\",\n", tx_sha);
+        fprintf(f, "  \"tx_bytes\": %llu,\n", (unsigned long long)txctx.tx_count);
+        fprintf(f, "  \"txlog_file\": \"%s.txlog\",\n", name);
+        fprintf(f, "  \"txlog_sha256\": \"%s\",\n", txlog_sha);
+    } else {
+        fprintf(f, "  \"uart\": false,\n");
+    }
+    fprintf(f, "  \"generator\": \"aydump (ZOTSynth %s)\",\n",
+            uart.present ? "Z3" : (spa ? "Z2" : "Z1"));
     fprintf(f, "  \"model\": \"YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)%s\"\n",
             spa ? " + chaîne SVF TPT double (Z2, cadence fA, CLIP checkpoints rails Q2.30)" : "");
     fprintf(f, "}\n");
@@ -319,6 +435,7 @@ int main(int argc, char **argv) {
 
     free(buf.data);
     free(fbuf.data);
+    free(rx_data);
     ay_destroy(ay);
     return 0;
 }

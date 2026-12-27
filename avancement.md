@@ -244,3 +244,68 @@ deux côtés.
 **Prochain jalon Z3** : UART MIDI simulée $18/$19 (RX/TX fichier/pipe) +
 programme de test Z80 — **assembleur à arbitrer avec Jérôme**
 (pasmo/z88dk/sjasmplus) en ouverture de session.
+
+## Session Z3 — 27/12/2026 (branche `z3`)
+
+**Objet** : UART MIDI simulée $18/$19 (spec §3bis) + programme de test
+Z80 prototype du pilote instrument. NOTE préalable : `resultats/z3/NOTE-Z3.md`
+(arbitrages Jérôme actés en session : T10 mux différé ; formats octets
+bruts + clés script ; assembleur custom Python).
+
+**Assembleur** : pasmo/sjasmplus absents de Homebrew, sources non
+récupérables (réseau) → **`scripts/z80asm.py`** (custom Python, deux
+passes, labels/equ/org/db, sous-ensemble Z80 couvrant le pilote et sa
+descendance) + **`scripts/test_z80asm.py`** (100 encodages de référence,
+intégré à `make test`). Bugs trouvés et corrigés en session, verrouillés
+par les tests : PUSH 0xC0→**0xC5** (produisait RET P, octet parasite 0x80
+dans les premiers vecteurs), littéral caractère (guillemet fermant pris
+pour le caractère), support de `$` (pc) et références avant.
+
+**Modèle UART oracle** (`ay.c`/`ay.h`, `aydump.c`) : 31250 bauds, trame
+10 bits → **320 µs/octet exact** ; événements aux frontières de tick AY
+(résolution 0,57 µs) ; TX : écriture $18 si TXBUSY=0 → émission 320 µs,
+TXBUSY pollable dans $19 bit1, octet au fichier TX + txlog CSV
+(sample,octet,t_debut,t_fin) ; écriture pendant TXBUSY ignorée (spec :
+indéfini — choix documenté) ; RX : fichier d'octets injecté à gap
+paramétrique (`rxgap_us`, défaut 320 = cadence réelle ; 0 = burst),
+buffer 1 octet → **perte silencieuse** si non lu à temps (rx_lost en
+sidecar, aucun flag), lecture $18 = octet + RXRDY effacé ; idle au reset ;
+**UART attaché seulement si clés rxfile/txfile présentes** → sinon idle
+Z2 strict (bit-identique).
+
+**Pilote prototype** (`scripts/z3/pilote.asm`, 148 octets) : détecte
+l'SPA (ID=$89), init filtre (LP/CUTOFF=64/RES=4/VOL=64), émet la trame de
+démarrage 90 3C 40 en pollant TXBUSY, puis boucle : drain RX (poll
+RXRDY, lecture $18), écho immédiat de chaque octet vers TX, et sur
+Note On (0x90) mappe **note→CUTOFF ($11), vélocité→VOLUME ($13)**.
+
+**Vecteurs** (5, `resultats/z3/dumps/`, analyse **80/80**) :
+- T8 `uart_t8_tx` : TX = 90 3C 40, 3 émissions de **320,000 µs exactes**,
+  départs espacés de 371,4 µs ;
+- T9 `uart_t9_echo` : 6/6 octets écholés dans l'ordre, rx_lost=0,
+  chaque lecture $18 suit une $19 avec RXRDY=1 ;
+- T9 `uart_t9_burst` : 3 octets au même instant → 1 lu, **2 perdus
+  silencieusement**, MSTATUS jamais au-delà de 0x03 (pas de flag) ;
+- T9 `uart_t9_rate` : 20 octets à la cadence réelle 320 µs → **18
+  écholés, 2 perdus** — le driver polling-echo ne tient pas le
+  full-duplex à cadence réelle (illustre spec §3bis) ;
+- `uart_pilote` : reglog prouve le mapping (W $11=3C, W $13=40 puis
+  W $11=40, W $13=60), Note Off seulement écholé.
+
+**Vérifications (grille X, NOTE-Z3 §8)** : make test vert (158/158, 58,
+78/78, **238/238** dont 31 tests UART, **100/100** assembleur) ; log
+ZEXALL **byte-identique à Z1** (`8a3ef15f…a46d`) ; non-régression X1/X2 :
+manifestes Z2 (8 vecteurs + 24 replays) **identiques à HEAD** ;
+rejouabilité Z3 prouvée (manifeste payload identique en double
+exécution) ; build clean 0 warning.
+
+**Transmis à MNS/S3** : T10 (mux MIDI_OUT) différé — à simuler quand le
+drapeau « $18/$19 touché depuis reset » sera défini ; constat driver :
+un polling-echo séquentiel ne sustain pas le full-duplex à 31250 bauds
+(pertes mesurées) — le futur pilote instrument devra drainer en
+interruption ou tamponner ; vecteurs T8/T9 oracle prêts pour comparaison
+FPGA.
+
+**Prochain jalon** : Z4 à définir avec Jérôme (candidats : T10 mux quand
+le drapeau sera acté S3, passe turbo 56 MHz des vecteurs spec §6ter,
+ou consolidation pilote instrument).

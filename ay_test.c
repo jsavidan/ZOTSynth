@@ -541,6 +541,128 @@ static void test_spa_raw_identity(void) {
     ay_destroy(b);
 }
 
+
+/* ==================== Z3 : UART MIDI simulée ($18/$19) ==================== */
+
+static struct {
+    int count;
+    uint8_t bytes[16];
+    double t0[16], t1[16];
+} g_tx;
+
+static void on_tx_rec(void *ctx, uint8_t byte, double t_debut, double t_fin) {
+    (void)ctx;
+    if (g_tx.count < 16) {
+        g_tx.bytes[g_tx.count] = byte;
+        g_tx.t0[g_tx.count] = t_debut;
+        g_tx.t1[g_tx.count] = t_fin;
+    }
+    g_tx.count++;
+}
+
+static void advance_us(AY *ay, double us) {
+    ay_advance(ay, us / 1e6);
+}
+
+static void test_uart(void) {
+    AY *ay = ay_create(AY_DEFAULT_FA);
+    ay_set_spa_mode(ay, 1);
+
+    /* --- Sans attache : idle Z2 strict (bit-identique) --- */
+    ay_reset(ay);
+    CHECK(spa_read_reg(ay, 0x18) == 0, "UART idle : MDATA lu = 0");
+    CHECK(spa_read_reg(ay, 0x19) == 0x00, "UART idle : MSTATUS = $00");
+    spa_write_reg(ay, 0x18, 0x90);
+    CHECK(spa_read_reg(ay, 0x19) == 0x00, "UART idle : écriture droppée, TXBUSY reste 0");
+    CHECK(g_tx.count == 0, "UART idle : aucun callback TX");
+
+    /* --- RX cadence réelle : arrivées à 320 µs, RXRDY set/effacé --- */
+    {
+        static const uint8_t rx[] = {0x90, 0x3C, 0x40};
+        g_tx.count = 0;
+        ay_reset(ay);
+        ay_uart_attach(ay, rx, sizeof(rx), 0.0, AY_UART_BYTE_S, on_tx_rec, NULL);
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "RX : MSTATUS=0 avant le temps");
+        advance_us(ay, 1.0);                    /* 1re arrivée due à t=0 */
+        CHECK(spa_read_reg(ay, 0x19) == 0x01, "RX : RXRDY=1 après 1re arrivée");
+        CHECK(spa_read_reg(ay, 0x18) == 0x90, "RX : MDATA = 1er octet");
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "RX : RXRDY effacé par la lecture");
+        advance_us(ay, 318.0);                  /* t ≈ 319 µs : 2e pas due */
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "RX : 2e octet pas encore à 319 µs");
+        advance_us(ay, 4.0);                    /* t ≈ 323 µs : 2e due (320) */
+        CHECK(spa_read_reg(ay, 0x19) == 0x01, "RX : RXRDY=1 à ~320 µs");
+        CHECK(spa_read_reg(ay, 0x18) == 0x3C, "RX : MDATA = 2e octet");
+        advance_us(ay, 320.0);                  /* t ≈ 643 µs : 3e due (640) */
+        CHECK(spa_read_reg(ay, 0x18) == 0x40, "RX : MDATA = 3e octet");
+        CHECK(ay->rx_lost == 0, "RX : aucune perte en cadence lue à temps");
+    }
+
+    /* --- Overrun burst : 3 octets au même instant → 1 lu, 2 perdus
+     * silencieusement, AUCUN flag d'overrun (spec §3bis, buffer 1 octet) --- */
+    {
+        static const uint8_t rx[] = {0x11, 0x22, 0x33};
+        ay_reset(ay);
+        ay_uart_attach(ay, rx, sizeof(rx), 0.0, 0.0, on_tx_rec, NULL);   /* burst */
+        advance_us(ay, 1.0);
+        CHECK(spa_read_reg(ay, 0x19) == 0x01,
+              "Overrun burst : MSTATUS = RXRDY seul (bits 7:2 = 0, pas de flag)");
+        CHECK(spa_read_reg(ay, 0x18) == 0x11, "Overrun burst : 1er octet lu");
+        CHECK(ay->rx_lost == 2, "Overrun burst : 2 octets perdus silencieusement");
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "Overrun burst : RXRDY effacé après lecture");
+    }
+
+    /* --- Overrun cadence réelle : octet suivant arrive avant lecture --- */
+    {
+        static const uint8_t rx[] = {0xAA, 0xBB};
+        ay_reset(ay);
+        ay_uart_attach(ay, rx, sizeof(rx), 0.0, AY_UART_BYTE_S, on_tx_rec, NULL);
+        advance_us(ay, 1.0);                    /* 1er arrivé, non lu */
+        advance_us(ay, 400.0);                  /* 2e dû à 320 µs, RXRDY encore 1 */
+        CHECK(ay->rx_lost == 1, "Overrun cadence : 2e octet perdu (non lu à temps)");
+        CHECK(spa_read_reg(ay, 0x18) == 0xAA, "Overrun cadence : buffer = 1er octet");
+    }
+
+    /* --- TX : émission 320 µs, TXBUSY pollable, écriture pendant busy
+     * ignorée (choix oracle documenté, spec = indéfini) --- */
+    {
+        g_tx.count = 0;
+        ay_reset(ay);
+        ay_uart_attach(ay, NULL, 0, 0.0, AY_UART_BYTE_S, on_tx_rec, NULL);
+        advance_us(ay, 10.0);                   /* t = 10 µs */
+        spa_write_reg(ay, 0x18, 0x90);
+        CHECK(g_tx.count == 1 && g_tx.bytes[0] == 0x90, "TX : octet émis au callback");
+        CHECK(fabs((g_tx.t1[0] - g_tx.t0[0]) - AY_UART_BYTE_S) < 1e-9,
+              "TX : durée d'émission = 320 µs exactes (trame 10 bits/31250)");
+        CHECK(spa_read_reg(ay, 0x19) == 0x02, "TX : TXBUSY=1 pendant l'émission");
+        spa_write_reg(ay, 0x18, 0x99);          /* pendant TXBUSY → ignoré */
+        CHECK(g_tx.count == 1, "TX : écriture pendant TXBUSY ignorée (pas de 2e émission)");
+        advance_us(ay, 305.0);                  /* t ≈ 315 µs : encore busy (fin 330) */
+        CHECK(spa_read_reg(ay, 0x19) == 0x02, "TX : TXBUSY encore 1 à ~315 µs");
+        advance_us(ay, 20.0);                   /* t ≈ 335 µs : fin atteinte (330) */
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "TX : TXBUSY retombé après 320 µs");
+        spa_write_reg(ay, 0x18, 0x3C);
+        CHECK(g_tx.count == 2 && g_tx.bytes[1] == 0x3C, "TX : 2e octet émis après busy");
+        CHECK(g_tx.t0[1] - g_tx.t0[0] >= AY_UART_BYTE_S - 1e-6,
+              "TX : départs espacés d'au moins 320 µs");
+    }
+
+    /* --- Reset : UART idle, schedule RX réarmé --- */
+    {
+        static const uint8_t rx[] = {0x55};
+        ay_reset(ay);
+        ay_uart_attach(ay, rx, sizeof(rx), 0.0, AY_UART_BYTE_S, on_tx_rec, NULL);
+        advance_us(ay, 1.0);
+        CHECK(spa_read_reg(ay, 0x19) == 0x01, "Reset : RXRDY avant reset");
+        ay_reset(ay);
+        CHECK(spa_read_reg(ay, 0x19) == 0x00, "Reset : UART idle (RXRDY=0, TXBUSY=0)");
+        CHECK(ay->rx_lost == 0 && ay->rx_index == 0, "Reset : compteurs RX réarmés");
+        advance_us(ay, 1.0);
+        CHECK(spa_read_reg(ay, 0x18) == 0x55, "Reset : schedule RX rejoué depuis le début");
+    }
+
+    ay_destroy(ay);
+}
+
 int main(void) {
     printf("--- Table DAC ---\n");
     test_dac_table();
@@ -574,6 +696,8 @@ int main(void) {
     test_filt_atomic();
     printf("--- SPA : identité mix brut ---\n");
     test_spa_raw_identity();
+    printf("--- UART MIDI (Z3) ---\n");
+    test_uart();
 
     printf("---\nTotal: %d tests, %d passed, %d failed\n",
            tests_run, tests_run - tests_failed, tests_failed);

@@ -77,6 +77,14 @@ void ay_reset(AY *ay) {
     ay->filt_ic2 = 0.0;
     ay->filt_coeffs_valid = 0;
     ay->filt_y = 0.0;
+
+    /* UART MIDI (Z3) : idle au reset (spec §3bis : RXRDY=0, TXBUSY=0) */
+    ay->rx_buf = 0;
+    ay->rx_rdy = 0;
+    ay->tx_end = 0.0;
+    ay->rx_index = 0;
+    ay->rx_next_time = ay->rx_delay;
+    ay->rx_lost = 0;
 }
 
 void ay_set_spa_mode(AY *ay, int enabled) {
@@ -89,6 +97,42 @@ void ay_set_spa_mode(AY *ay, int enabled) {
 static void spa_reglog(AY *ay, int is_write, uint8_t index, uint8_t value) {
     if (ay->on_reg)
         ay->on_reg(ay->on_reg_ctx, ay->sample_count, is_write, index, value);
+}
+
+/* Événements UART dus à l'instant `now` (axe ay->t) : arrivées RX.
+ * Appelé aux frontières de tick dans ay_advance. Pas d'événement de fin
+ * TX : TXBUSY est calculée à la lecture de MSTATUS (t < tx_end).
+ * Buffer RX 1 octet : un octet arrivant alors que RXRDY=1 est perdu
+ * silencieusement (spec §3bis, pas de flag d'overrun en 0.1). */
+static void uart_events(AY *ay, double now) {
+    while (ay->rx_index < ay->rx_len && now >= ay->rx_next_time) {
+        if (ay->rx_rdy) {
+            ay->rx_lost++;
+        } else {
+            ay->rx_buf = ay->rx_data[ay->rx_index];
+            ay->rx_rdy = 1;
+        }
+        ay->rx_index++;
+        ay->rx_next_time += ay->rx_interval;  /* 0 en burst : tous dus */
+    }
+}
+
+void ay_uart_attach(AY *ay, const uint8_t *rx, size_t rx_len,
+                    double rx_delay_s, double rx_interval_s,
+                    AYTxFn on_tx, void *on_tx_ctx) {
+    ay->uart_attached = 1;
+    ay->rx_data = rx;
+    ay->rx_len = rx_len;
+    ay->rx_delay = rx_delay_s;
+    ay->rx_interval = rx_interval_s;
+    ay->on_tx = on_tx;
+    ay->on_tx_ctx = on_tx_ctx;
+    ay->rx_index = 0;
+    ay->rx_next_time = rx_delay_s;
+    ay->rx_rdy = 0;
+    ay->rx_buf = 0;
+    ay->tx_end = 0.0;
+    ay->rx_lost = 0;
 }
 
 static uint8_t spa_read(AY *ay, uint8_t index) {
@@ -105,8 +149,22 @@ static uint8_t spa_read(AY *ay, uint8_t index) {
         break;
     case 0x16: v = 0x89; break;                 /* ID (détection spec §3) */
     case 0x17: v = 0x01; break;                 /* REV */
-    case 0x18: v = 0; break;                    /* MDATA : UART idle (Q3), lecture efface RXRDY (no-op) */
-    case 0x19: v = 0x00; break;                 /* MSTATUS : RXRDY=0, TXBUSY=0 (UART idle) */
+    case 0x18:                                   /* MDATA : octet RX, efface RXRDY */
+        if (ay->uart_attached) {
+            v = ay->rx_buf;
+            ay->rx_rdy = 0;
+        } else {
+            v = 0;                              /* UART idle Z2 */
+        }
+        break;
+    case 0x19:                                   /* MSTATUS : bit0=RXRDY, bit1=TXBUSY */
+        if (ay->uart_attached) {
+            v = (uint8_t)((ay->rx_rdy ? 0x01 : 0x00) |
+                          ((ay->t < ay->tx_end) ? 0x02 : 0x00));
+        } else {
+            v = 0x00;                           /* UART idle Z2 */
+        }
+        break;
     default:   v = 0; break;                    /* hors carte : lecture = 0 (spec §3) */
     }
     spa_reglog(ay, 0, index, v);
@@ -121,7 +179,18 @@ static void spa_write(AY *ay, uint8_t index, uint8_t val) {
     case 0x13: if (val <= 127) ay->spa_volume = val; break;  /* >127 ignoré */
     case 0x14: break;                                 /* réservé : ignoré */
     case 0x15: case 0x16: case 0x17: case 0x19: break; /* R : ignorés */
-    case 0x18: break;                                 /* MDATA : accepté, droppé (UART idle, transport Z3) */
+    case 0x18:                                   /* MDATA : octet TX */
+        if (ay->uart_attached && !(ay->t < ay->tx_end)) {
+            /* émission démarrée : TXBUSY jusqu'à t + 320 µs (trame 10 bits
+             * à 31250 bauds). Émission muette si pas de callback. */
+            ay->tx_end = ay->t + AY_UART_BYTE_S;
+            if (ay->on_tx)
+                ay->on_tx(ay->on_tx_ctx, val, ay->t, ay->tx_end);
+        }
+        /* Sinon : UART idle Z2 (droppé) ou TXBUSY actif — spec §3bis :
+         * « comportement indéfini » ; choix oracle documenté (NOTE-Z3) :
+         * octet ignoré, l'accès reste tracé au reglog. */
+        break;
     default: break;                                   /* hors carte : écriture ignorée (spec §3) */
     }
     spa_reglog(ay, 1, index, val);
@@ -437,6 +506,8 @@ void ay_advance(AY *ay, double dt) {
             break;
         if (next_tick <= next_sample) {
             if (next_tick > target) break;
+            if (ay->uart_attached)
+                uart_events(ay, ay->next_tick_time);
             ay_step_tick(ay);
             ay->next_tick_time += tick_period;
         } else {
