@@ -86,9 +86,81 @@ Style MNS : mesuré/vérifié, chaque affirmation avec sa preuve.
 - `make test` rejoué après la passe : 158/158 (Z80), 58 assertions
   (Spectrum), 78/78 (CP/M) — toujours au vert.
 
+## 27/12/2026 — Z1 : AY-3-8912 minimal (session agent dev)
+
+- **Ouverture** : branche `z1` depuis `z0`. NOTE préalable écrite AVANT
+  implémentation (`resultats/z1/NOTE-Z1.md`, discipline R1 transposée) :
+  constats VHDL du core MiST, hypothèses H1-H6, grille de verdict V1-V8
+  pré-enregistrée, discriminants.
+- **Analyse préalable du module PSG du core** (lecture seule de
+  `/Volumes/Fichiers 2/MNS/spectrum-core/`) : le core implémente un
+  **YM2149** (turbosound dual AY, AY1 défaut, mono I_STEREO=0, mixage
+  linéaire MIXER_VOLTABLE=0, SEL non câblée → /8, ce_psg = 1,75 MHz) ;
+  table DAC 32 entrées mesurée sur puce réelle ; index registre 4 bits
+  (`addr(3 downto 0)`) ; enveloppe 5 bits double-cadence. Sources web
+  recoupées (datasheet AY-3-8910 archive.org, Wikipedia EN : YM2149 =
+  « double-resolution and double-rate volume envelope », pin 26 SEL).
+- **Finding** (simulation Python de `p_envelope_shape`, archivée
+  `resultats/z1/env_sim.py` + sortie) : les formes 4-7 (CONT=0, ATTACK=1)
+  du VHDL wrappe à 0 au lieu de maintenir au niveau final (31) — off-by-one
+  `is_top` vs `is_top_m1`. Même bug que l'audio.c AT2150A côté MSS
+  (non-conformité (4), corrigé en C2).
+- **Arbitrages Jérôme (Q1-Q5 + clarification, actés dans la NOTE §5)** :
+  deux autorités — analogique → le module prime (table DAC verbatim, mix
+  0..765, cadences) ; fonctionnel → spec §6 prime (formes 4-7 maintenues
+  à 31 dans l'oracle ; l'écart FPGA = non-conformité du module en S1,
+  patch isolé + re-baseline MD5, précédent MSS/C2). Dumps par programmes
+  Z80 assemblés à la main. Export u16le mixeur + sidecar obligatoire =
+  seule convention (float64 = artifact interne). Push au fil de l'eau.
+- **Implémentation** :
+  - `ay.c/ay.h` : modèle AY libc seule — table DAC 32 entrées verbatim,
+    mixage linéaire mono (0..765), cadences fT=fA/(16·TP), fN=fA/(16·NP),
+    pas env=fA/(8·EP) ; sémantique formes = spec §6 (correctif Q1 prime
+    isolé dans la branche CONT=0 montante) ; fA paramétrique (défaut
+    1773450 Hz) ; `index_mask` paramétrique (0x0F en Z1, fidèle VHDL).
+  - `spectrum.c/h` : hooks minimaux derrière `zx->ay != NULL` (défaut
+    NULL = bit-identique) : ports $FFFD/$BFFD, sync temps machine dans
+    `zx_tick` (base `frame_count*69888+frame_tstates` — la contention
+    n'incrémente pas `cpu.clocks`).
+  - `aydump.c` + `sha256.c/h` : outil de dump (programme Z80 scripté sur
+    48K+AY émulée) exportant u16le + sidecar JSON complet (Q4) avec
+    SHA-256 FIPS 180-4 embarqué.
+  - `ay_test.c` : **145/145 tests** — 16 formes vs séquences attendues
+    générées indépendamment (`resultats/z1/gen_expected_env.py`), verdict
+    CONT=0, fT/fN/fE par comptage de ticks, DAC, mixage, masquages de
+    lecture, wrap d'index, redémarrage R13, échantillonnage, SHA-256.
+- **Dumps de référence (livrable T1-T3)** : 24 vecteurs dans
+  `resultats/z1/dumps/` — 16 formes d'enveloppe, bruit NP=16, 5 tons fixes
+  (TP 8/64/253/1000/4095), balayage TP 2000→528, silence. Scripts Z80
+  archivés dans `scripts/dumps/` (générateur
+  `scripts/gen_dump_scripts.py`), sidecars JSON complets avec SHA256,
+  commit fork `0e9ad20`.
+- **Incident corrigé** : parseur aydump tronquant les lignes hex > 899
+  caractères (tone_sweep chargé à 300/895 octets → faux plateau 71,4 Hz) ;
+  diagnostiqué par trace PC/registres, parseur réécrit avec détections de
+  débordement, dumps régénérés. Makefile corrigé dans la foulée (ay.c
+  manquant dans les cibles spectrum_test/zxsdl).
+- **Vérifications (grille V1-V8, détail dans NOTE §7)** :
+  - V1 bit-identique sans drapeau : suites d'origine inchangées
+    (158/158, 58, 78/78) et **log ZEXALL SHA256 identique à Z0**
+    (`8a3ef15f…a46d`) ;
+  - V2/V5 fréquences : tons mesurés à 0,00–0,02 % (13852,0 / 1731,7 /
+    438,1 / 110,8 / 27,1 Hz vs fA/(16·TP)) ;
+  - V3/V4 formes : 16/16 conformes + **verdict Q1 prime mesurable dans
+    les PCM** (formes 4-7 tenues à 255 = DAC[31]) ;
+  - V6 rejouabilité : 24/24 SHA256 identiques en double exécution ;
+  - V7 ZEXALL : 67/67, EXIT=0 (`resultats/z1/zexall-z1.log`) ;
+  - V8 build : `make clean && make all` 0 warning, 8 binaires ;
+  - analyse des dumps : **423/423 contrôles**
+    (`resultats/z1/analyse_dumps.txt`).
+- **Transmis à S1/Z2** (NOTE §7) : finding formes 4-7 côté FPGA (patch C2
+  transposable) ; init LFSR/tons sans reset dans le VHDL (H6c) ; index
+  registre 4 bits à élargir (spec §6bis, `index_mask` prêt) ; mesures
+  fs/horloge AY effective ; confrontation des simplifications H6a/H6b au
+  bypass.
+
 ## Prochaines étapes (rappel)
 
-Z1 : AY-3-8912 minimal sur $FFFD/$BFFD derrière drapeau, baseline §6 de
-la spec, export PCM brut mono — dumps de référence pour T1-T3 (chantier
-FPGA S1 côté MNS). Puis Z2 (registres étendus + SVF TPT en double),
-Z3 (UART MIDI simulée + programme de test Z80).
+Z2 : registres étendus $10-$19 (spec §2-§4) + chaîne double mix → SVF TPT
+→ VOLUME, CLIP sticky, export PCM filtré à côté du brut. Puis Z3 (UART
+MIDI simulée + programme de test Z80, assembleur à arbitrer).

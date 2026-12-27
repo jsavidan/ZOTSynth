@@ -1,0 +1,18 @@
+{
+  "name": "env_shape_10",
+  "desc": "Forme d'enveloppe 10 (R13=10) — CONT=1 HOLD=0 ALT=1 ATT=0 : triangle descendant-montant",
+  "date_utc": "2026-12-27T13:56:18Z",
+  "fa_hz": 1773450.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 100.0,
+  "samples": 4801,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "env_shape_10.pcm",
+  "pcm_sha256": "559711baf858ac8eda6c66d4a3f31ee1e2c4e3f311f56593c17d562cba764776",
+  "script_file": "scripts/dumps/env_shape_10.txt",
+  "script_sha256": "35526fc00545f5296048d6c87dd06716956cf4e3bfe043ccf75223d8ab0bd98f",
+  "command": "./aydump scripts/dumps/env_shape_10.txt resultats/z1/dumps",
+  "fork_commit": "0e9ad20dc5f419270397ded42b35fc877d31917e",
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

@@ -1,0 +1,14 @@
+Analyse de 24 dumps dans resultats/z1/dumps
+A. Sidecars : 360 contrôles
+B. Silence : OK
+C. Formes d'enveloppe : vérifiées (dont verdict Q1 prime formes 4-7)
+D. tone_tp0008: f mesurée 13852.0 Hz, attendu 13855.1 Hz (err 0.02%)
+D. tone_tp0064: f mesurée 1731.7 Hz, attendu 1731.9 Hz (err 0.01%)
+D. tone_tp0253: f mesurée 438.1 Hz, attendu 438.1 Hz (err 0.01%)
+D. tone_tp1000: f mesurée 110.8 Hz, attendu 110.8 Hz (err 0.00%)
+D. tone_tp4095: f mesurée 27.1 Hz, attendu 27.1 Hz (err 0.00%)
+E. noise_np16: 312 transitions pour ~691 décalages LFSR attendus
+F. tone_sweep: 66 Hz → 211 Hz sur 17 intervalles (attendu final 210 Hz)
+---
+Total: 423 contrôles, 0 échecs
+TOUS LES CONTRÔLES PASSENT

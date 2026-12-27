@@ -1,0 +1,18 @@
+{
+  "name": "tone_sweep",
+  "desc": "Balayage de ton canal A : TP 2000→528 par pas de −64, 5 ms par pas (fT ≈ 55 Hz → 210 Hz), vol 15",
+  "date_utc": "2026-12-27T13:56:18Z",
+  "fa_hz": 1773450.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 150.0,
+  "samples": 7200,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "tone_sweep.pcm",
+  "pcm_sha256": "5ba622ecf15998eeef67498c0d2fb8482ccf4e96457e342e3ae887948689a28b",
+  "script_file": "scripts/dumps/tone_sweep.txt",
+  "script_sha256": "33519b34fd23775c9cd4da1ef4ebc38bf6d563f8b2026f65e38c955d35700e27",
+  "command": "./aydump scripts/dumps/tone_sweep.txt resultats/z1/dumps",
+  "fork_commit": "0e9ad20dc5f419270397ded42b35fc877d31917e",
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}

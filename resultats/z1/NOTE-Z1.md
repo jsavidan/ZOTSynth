@@ -197,3 +197,38 @@ le bypass FPGA.
   la section 6 (distinction analogique/fonctionnel) : **à propager dans
   MNS/specs/ puis re-consigner le MD5 ici** quand elle sera faite.
   L'arbitrage de session ci-dessus fait foi en attendant.
+
+## 7. Résultats d'exécution (27/12/2026, session Z1) — grille V1-V8
+
+| # | Attendu | Résultat mesuré | Preuve |
+|---|---|---|---|
+| V1 | Sans drapeau : bit-identique | **OK** — hooks tous derrière `zx->ay != NULL` (défaut NULL) ; suites d'origine inchangées ; log ZEXALL **SHA256 identique à Z0** | `make test` : 158/158, 58, 78/78 (identiques Z0) ; `resultats/z1/zexall-z1.log` SHA256 `8a3ef15f…a46d` = `resultats/z0/zexall-z0.log` |
+| V2 | fT = fA/(16·TP) | **OK** — 5 tons mesurés à 0,00–0,02 % d'erreur (13852,0 / 1731,7 / 438,1 / 110,8 / 27,1 Hz) + test unitaire comptage de ticks | `resultats/z1/analyse_dumps.txt` section D ; `ay_test` 145/145 |
+| V3 | 16 formes conformes | **OK** — séquences exactes vs générateur indépendant (`gen_expected_env.py`) + contrôles PCM (extrêmes, tenue, sens de course) | `ay_test` ; `analyse_dumps.txt` section C |
+| V4 | CONT=0 maintien niveau final | **OK** — formes 0-3 tenues à 0, **formes 4-7 tenues à 255 (DAC[31])** dans les PCM : verdict Q1 prime mesurable dans les vecteurs | `analyse_dumps.txt` section C ; dumps `env_shape_04..07` |
+| V5 | fN, fE | **OK** — comptage de ticks : 1 décalage LFSR / 16·NP ticks, 1 pas env / 8·EP ticks ; bruit PCM : 312 transitions pour ~691 décalages attendus (bornes statistiques) | `ay_test` ; `analyse_dumps.txt` section E |
+| V6 | Dumps rejouables | **OK** — double exécution : 24/24 SHA256 PCM identiques | vérification scriptée (run_dumps.sh rejoué dans /tmp) |
+| V7 | ZEXALL vert | **OK** — 67/67 groupes, EXIT=0, 46 734 975 782 T-states, 52 s | `resultats/z1/zexall-z1.log` |
+| V8 | Build trivial, libc seule | **OK** — `make clean && make all` : 0 warning, 8 binaires ; cœur AY = ay.c (libc seule) | sortie `make all` |
+
+**Incident de session (corrigé, consigné)** : le parseur d'aydump tronquait
+les lignes hex > 899 caractères (`sscanf %899[^\n]`) — tone_sweep chargé à
+300/895 octets, PC dérivant dans les NOP puis le ROM (faux plateau 71,4 Hz).
+Diagnostiqué par trace PC/registres, corrigé (parseur réécrit, détections
+dեբordement), dumps régénérés, analyse 423/423. Leçon : valider la taille
+chargée vs taille script (détection ajoutée).
+
+**Conformité sidecars (Q4)** : 24/24 sidecars complets (champs requis,
+SHA256 recalculé identique, samples cohérents) — 360 contrôles section A.
+
+**Points ouverts transmis à S1/Z2** :
+- Finding formes 4-7 du module (VHDL) : non-conformité attendue côté FPGA
+  en S1, correctif C2 MSS transposable (patch isolé + re-baseline MD5).
+- Init LFSR/tons sans reset dans le VHDL (H6c) : à mesurer en S1 (peut
+  faire diverger les transitoires de setup des dumps).
+- Index registre 4 bits dans le VHDL : élargissement requis pour Z2/S3
+  (spec §6bis) — l'oracle a `index_mask` paramétrique (0x0F en Z1).
+- fs réelle du chemin audio du core et horloge AY effective : mesures S1 ;
+  constantes paramétriques de l'oracle (fA défaut 1773450 Hz, fs 48000 Hz).
+- Simplifications H6a/H6b (env_reset immédiat, mix par échantillon) :
+ écarts < 1/fA et skew de quelques ticks — à confronter au bypass en S1.

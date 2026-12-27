@@ -1,0 +1,18 @@
+{
+  "name": "noise_np16",
+  "desc": "Bruit canal A, NP=16, vol 15 — LFSR 17 bits, sortie = bit 0",
+  "date_utc": "2026-12-27T13:56:18Z",
+  "fa_hz": 1773450.0,
+  "fs_hz": 48000.0,
+  "duration_ms": 100.0,
+  "samples": 4801,
+  "format": "u16le mixer integers 0..765 (sum of 3 dac_amp)",
+  "pcm_file": "noise_np16.pcm",
+  "pcm_sha256": "f90f11aa30da415fdb90544cbe9bfc0d4c467dce59658ecb66ffead02e7221e8",
+  "script_file": "scripts/dumps/noise_np16.txt",
+  "script_sha256": "7635a5e802f79249dd9833d460500740e427dc80f016eb5b4de0797028d20663",
+  "command": "./aydump scripts/dumps/noise_np16.txt resultats/z1/dumps",
+  "fork_commit": "0e9ad20dc5f419270397ded42b35fc877d31917e",
+  "generator": "aydump (ZOTSynth Z1)",
+  "model": "YM2149 du core MiST (analogique) + spec SPA-8913 §6 (fonctionnel, formes 4-7 maintenues à 31)"
+}
