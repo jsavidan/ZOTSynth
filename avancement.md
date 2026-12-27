@@ -847,3 +847,31 @@ au classifieur Z7 corrigé). Taxonomie `compare_pcm.py` à aligner de
 façon additive côté S1b. **Point S1b clos des deux côtés.** Réponse
 S2 au thread Z11 (format export FPGA H2) toujours en attente.
 Consigné NOTE-Z10 §8.
+
+**Post-scriptum Z11 bis (28/12/2026 ~00:05) — réponse S2 + validation
+RÉELLE de l'outil de comparaison** : addendum MNS/S2 au thread Z11
+(23:35) — format d'export FPGA confirmé aligné nativement avec
+`compare_filt_s2.py`, **S2a VALIDÉE : cross-check bit-exact 17/17 cas,
+0 écart** (datapath `spa8913_dsp.v` vs modèle fpga, rapport
+`MNS/resultats/s2/rapport-S2a-crosscheck.md`, commit MNS `e2ddcdc`),
+adoption côté MNS de la règle PHASE-DECIM bornée par la pente locale
+oracle. Investigation du premier export démo (9 samples incohérents) :
+recherche paramétrique exhaustive → correspondance EXACTE avec la
+décimation de la séquence **steps** mal étiquetée sched600 ; cause
+côté MNS (collision de fichiers temporaires partagés + `$fclose`
+manquant tronquant le dump) documentée et corrigée dans leur rapport.
+Demo régénéré : 17 samples. **Validation réelle**
+`compare_filt_s2.py --oracle resultats/z11/oracle_ref_sched600_lp_filt.pcm
+--fpga MNS/resultats/s2/export/sched600_lp_filt.pcm` → **17/17 samples,
+max abs 0 LSB, RMS 0,0000, 0 AUTRE, VERDICT CONFORME** ;
+**SHA256 identiques** des deux fichiers
+(`606c5e731ed1dee1e1b3556702386a6cc5f2bb0ffa36331a3f3d946d5f255dc5`) ;
+concordance par tick sur le run steps : **0 LSB à chacun des 300
+ticks**. Preuves : `resultats/z11/compare_demo_sched600_lp.txt`,
+`oracle_ref_sched600_lp_filt.pcm`, `oracle_ref_sched600_ticks.txt`,
+`concordance_steps_datapath_vs_oracle.txt` ; scripts
+`scripts/z11/{oracle_ref_sched.c,sweep_demo.py,verify_demo_origin.py,
+proof_steps_concordance.py}`. Consigné NOTE-Z11 §8. **Reste ouvert** :
+S2 demande un vecteur prioritaire pour le premier rejouage croisé
+(campagne T5/S2b) — thread Z11 clos (2 échanges), nouveau thread INBOX
+soumis à autorisation Jérôme.

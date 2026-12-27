@@ -1,6 +1,7 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~23:00 (session Z11, terminée).
+Dernière mise à jour : 28/12/2026 ~00:05 (session Z11, post-scriptum
+validation réelle S2).
 
 ## État vrai
 
@@ -245,6 +246,23 @@ Dernière mise à jour : 27/12/2026 ~23:00 (session Z11, terminée).
   zexall-z11.log), `scripts/z11/` (4 outils). Note INBOX déposée à
   MNS/S2 (`2026-12-27-info-zotsynth-z11-livrables-s2.md`, autorisée
   Jérôme) : livrables + question format d'export FPGA pour H2.
+  **Post-scriptum (28/12 ~00:05)** : réponse S2 reçue (addendum
+  23:35) — format confirmé aligné nativement, **S2a VALIDÉE 17/17
+  bit-exact** (commit MNS `e2ddcdc`), adoption de la règle
+  PHASE-DECIM bornée par pente. **Validation RÉELLE de
+  `compare_filt_s2.py`** sur l'export FPGA démo `sched600_lp_filt.pcm`
+  : **17/17 samples, max 0 LSB, RMS 0, CONFORME** ; **SHA256
+  identiques** oracle/export FPGA
+  (`606c5e73…f255dc5`, byte-identiques) ; concordance **0 LSB à
+  chacun des 300 ticks** du run steps (datapath vs oracle).
+  Anomalie du premier démo (9 samples) élucidée : décimation du dump
+  **steps** mal étiqueté sched600 — cause MNS (collision fichiers
+  temporaires + `$fclose` manquant) corrigée de leur côté. Preuves :
+  `resultats/z11/compare_demo_sched600_lp.txt`,
+  `oracle_ref_sched600_lp_filt.pcm`,
+  `concordance_steps_datapath_vs_oracle.txt`, NOTE-Z11 §8. **Question
+  ouverte S2** : vecteur prioritaire pour le 1er rejouage croisé T5 —
+  thread Z11 clos (2 échanges), nouveau thread à autoriser.
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

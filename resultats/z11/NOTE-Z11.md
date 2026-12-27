@@ -142,3 +142,56 @@ nouveaux vecteurs res sweep LP/HP, couverture §7 T5 complète, outil
 la comparaison H2 (l'outil attend du s16le 48 kHz grille unités mix
 PE=765). Coquille « derriére » corrigée et paragraphe restauré après
 une édition fautive — note relue complète avant dépôt définitif.
+
+## 8. Post-scriptum — réponse S2 reçue + validation RÉELLE de compare_filt_s2.py (27/12/2026 ~23:35-23:59)
+
+**Réponse MNS/S2** (addendum au thread Z11, 23:35) :
+- Format d'export FPGA **confirmé aligné nativement** avec
+  `compare_filt_s2.py` (s16le signé, 48 kHz, grille unités mix PE=765,
+  `y_int = y_q30 >>> 20`, décimation dernier tick AY ≤ t_k, sidecar
+  JSON calqué Z2) — aucun alignement d'outil nécessaire ;
+- **S2a VALIDÉE** : cross-check bit-exact datapath `spa8913_dsp.v` vs
+  modèle `at2150_model.py` (arith fpga) **17/17 cas, 0 écart**
+  (rapport `MNS/resultats/s2/rapport-S2a-crosscheck.md`, commit MNS
+  `e2ddcdc`) ;
+- adoption côté MNS de notre règle PHASE-DECIM bornée par la pente
+  locale oracle (NOTE-Z11 §5) ;
+- **question ouverte côté S2** : vecteur prioritaire pour un premier
+  rejouage croisé (campagne filtrée T5, préparée pour S2b).
+
+**Investigation du premier export de démo (anomalie résolue)** :
+le premier `sched600_lp.pcm` déposé (9 samples
+`0,0,1,8,16,26,41,57,74`) ne correspondait à aucun alignement oracle
+sched600. Recherche paramétrique exhaustive (`scripts/z11/sweep_demo.py`) :
+correspondance **EXACTE** avec la décimation de la séquence **steps**
+(300 ticks, LP/64/4/64, dump depuis tick 0) — vérifiée aussi par
+décimation directe du dump MNS (`scripts/z11/verify_demo_origin.py`).
+Cause côté MNS documentée dans leur rapport S2a : collision de
+fichiers temporaires partagés (export lancé en parallèle de la
+batterie) + `$fclose` manquant tronquant le dump — **corrigés**
+(répertoires uniques par PID, commit MNS `e2ddcdc`/`230a8f6`). Le
+demo régénéré `sched600_lp_filt.pcm` compte bien **17 samples**.
+
+**Validation RÉELLE de `compare_filt_s2.py`** (sur l'export FPGA du
+datapath simulé, lecture seule MNS) :
+- référence oracle régénérée par le harnais `scripts/z11/oracle_ref_sched.c`
+  (oracle C non modifié, pattern poke_mix de ay_test.c) :
+  `resultats/z11/oracle_ref_sched600_lp_filt.pcm` (17 samples) ;
+- comparaison : `resultats/z11/compare_demo_sched600_lp.txt` →
+  **17/17 samples comparés, max abs = 0 LSB (seuil ≤ 2), RMS = 0
+  (seuil ≤ 0,5), 0 AUTRE, VERDICT CONFORME, exit 0** ;
+- **SHA256 identiques** entre référence oracle et export FPGA MNS :
+  `606c5e731ed1dee1e1b3556702386a6cc5f2bb0ffa36331a3f3d946d5f255dc5`
+  (fichiers byte-identiques) ;
+- concordance **par tick** sur le run steps (300 ticks, LP/64/4/64) :
+  datapath MNS `y_q30>>>20` vs oracle `y_int` → **0 LSB d'écart à
+  chacun des 300 ticks** (`resultats/z11/concordance_steps_datapath_vs_oracle.txt`,
+  script `scripts/z11/proof_steps_concordance.py`).
+
+**Conclusion** : la boucle oracle/FPGA est validée en conditions
+réelles des deux côtés — datapath Verilog simulé = oracle double à
+0 LSB sur le demo sched600 (17/17 samples, SHA256 identiques) et sur
+300 ticks du run steps. L'outil `compare_filt_s2.py` est prêt pour la
+campagne filtrée T5 (S2b). Thread INBOX Z11 à 2 échanges (clos) —
+toute suite (réponse à la question « vecteur prioritaire ») nécessite
+un nouveau thread autorisé par Jérôme.

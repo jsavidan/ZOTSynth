@@ -1,0 +1,8 @@
+# Comparaison filtrée S2 z11_ref_sched600_lp_filt.pcm vs sched600_lp_filt.pcm
+# samples oracle=17 fpga=17 comparés=17
+classes CLIP       : 0
+classes ARRONDI    : 17
+classes PHASE-DECIM: 0
+classes AUTRE      : 0
+métriques hors CLIP/PHASE-DECIM : max abs = 0 LSB (seuil ≤ 2) ; RMS = 0.0000 LSB (seuil ≤ 0.5)
+VERDICT : CONFORME
