@@ -1,0 +1,153 @@
+pilote_v4.asm : 634 octets assemblés
+
+=== P1 CHARGE sans backlog (RX + TX + 1 cmd) — cible ≤ 850, spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     14  and 0x01 / jr z non pris (RXRDY=1)
+     17  call rx_drain
+     35    rx_drain : ld a,0x18 / out / in / ld e,a
+     63    rx_push inliné (1) : ld a,(rx_head) / ld l,a / ld h,0xF2 / inc a / and 0x3F / ld d,a / ld a,(rx_tail) / cp d / jr z non pris
+     66    rx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (rx_head),a / ld hl,(push_cnt) / inc hl / ld (push_cnt),hl
+     63    tx_push inliné (1) : ld a,(tx_head) / ld l,a / ld h,0xF3 / inc a / and 0x3F / ld d,a / ld a,(tx_tail) / cp d / jr z non pris
+     38    tx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (tx_head),a / ret
+     27  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz non pris (TXBUSY=0)
+     46  test backlog : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z PRIS (vide → loop_tx_service)
+     17  call tx_try_pop
+     83    tx_try_pop (non vide) : ld a,(tx_head) / ld d,a / ld a,(tx_tail) / cp d / jr z non pris / ld l,a / ld h,0xF3 / ld e,(hl) / inc a / and 0x3F / ld (tx_tail),a
+     72    tx_try_pop : ld a,0x18 / out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+      4    ld d,a (tx_served)
+     32  loop_no_tx : ld a,(last_status) / and 0x01 / jr nz PRIS (RX servi → charge)
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  jr loop
+  -----
+    823  TOTAL P1 = 235.1 µs à 3,5 MHz
+
+=== P2 CHARGE avec backlog (RX + 1 cmd, TX différé) — spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     14  and 0x01 / jr z non pris (RXRDY=1)
+     17  call rx_drain
+     35    rx_drain : ld a,0x18 / out / in / ld e,a
+     63    rx_push inliné (1) : ld a,(rx_head) / ld l,a / ld h,0xF2 / inc a / and 0x3F / ld d,a / ld a,(rx_tail) / cp d / jr z non pris
+     66    rx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (rx_head),a / ld hl,(push_cnt) / inc hl / ld (push_cnt),hl
+     63    tx_push inliné (1) : ld a,(tx_head) / ld l,a / ld h,0xF3 / inc a / and 0x3F / ld d,a / ld a,(tx_tail) / cp d / jr z non pris
+     38    tx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (tx_head),a / ret
+     27  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz non pris (TXBUSY=0)
+     41  test backlog : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris (backlog)
+     32  ld a,(last_status) / and 0x01 / jr nz PRIS (charge → loop_cmd_one)
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  jr loop
+  -----
+    642  TOTAL P2 = 183.4 µs
+
+=== P2b CHARGE TXBUSY=1 (RX + 1 cmd) — spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     14  and 0x01 / jr z non pris (RXRDY=1)
+     17  call rx_drain
+     35    rx_drain : ld a,0x18 / out / in / ld e,a
+     63    rx_push inliné (1) : ld a,(rx_head) / ld l,a / ld h,0xF2 / inc a / and 0x3F / ld d,a / ld a,(rx_tail) / cp d / jr z non pris
+     66    rx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (rx_head),a / ld hl,(push_cnt) / inc hl / ld (push_cnt),hl
+     63    tx_push inliné (1) : ld a,(tx_head) / ld l,a / ld h,0xF3 / inc a / and 0x3F / ld d,a / ld a,(tx_tail) / cp d / jr z non pris
+     38    tx_push (2) : ld a,e / ld (hl),a / ld a,d / ld (tx_head),a / ret
+     32  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz PRIS (TXBUSY=1 → loop_no_tx)
+     32  loop_no_tx : ld a,(last_status) / and 0x01 / jr nz PRIS (RX servi → charge)
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  jr loop
+  -----
+    606  TOTAL P2b = 173.1 µs
+
+=== P3 IDLE TXBUSY=1 + drain 4 (inchangé v3) — spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     19  and 0x01 / jr z PRIS (RXRDY=0)
+     32  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz PRIS (TXBUSY=1 → loop_no_tx)
+     59  loop_no_tx : ld a,(last_status) / and 0x01 / jr nz non pris / ld a,(last_status) / and 0x02 / jr nz PRIS (idle)
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  loop_end : jr loop
+  -----
+    959  TOTAL P3 = 274.0 µs
+
+=== P4 IDLE avec backlog, TXBUSY=0 + drain 4 (TX différé) — spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     19  and 0x01 / jr z PRIS (RXRDY=0)
+     27  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz non pris (TXBUSY=0)
+     41  test backlog : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris (backlog)
+     27  ld a,(last_status) / and 0x01 / jr nz non pris (idle)
+     12  jr loop_idle
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  loop_end : jr loop
+  -----
+    975  TOTAL P4 = 278.6 µs
+
+=== P5 IDLE sans backlog via TXFIFO vide + drain 4 (pire cas global) — spec ≤ 1120 ===
+     44  poll inliné : ld a,0x19 / out / in / ld (last_status),a
+     19  and 0x01 / jr z PRIS (RXRDY=0)
+     27  loop_no_rx : ld a,(last_status) / and 0x02 / jr nz non pris (TXBUSY=0)
+     46  test backlog : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z PRIS (vide → loop_tx_service)
+     17  call tx_try_pop
+     60    tx_try_pop (vide) : ld a,(tx_head) / ld d,a / ld a,(tx_tail) / cp d / jr z PRIS / xor a / ret
+      4    ld d,a (tx_served=0)
+     69  loop_no_tx : ld a,(last_status) / and 0x01 / jr nz non pris / ld a,(last_status) / and 0x02 / jr nz non pris / ld a,d / or a / jr nz non pris (rien à transporter → idle)
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     11  or a / jr z non pris
+     17  call cmd_apply
+    108    cmd_apply (appliqué) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld l,a / ld h,0xF4 / srl a / inc a / and 0x3F / ld (cmd_tail),a / ld a,(hl) / inc hl / ld e,(hl)
+     65    cmd_apply : out / ld bc,0xBFFD / ld a,e / out / ld bc,0xFFFD / ld a,1 / ret
+     12  loop_end : jr loop
+  -----
+   1091  TOTAL P5 = 311.7 µs
+
+=== Contrôles ===
+  P1   =   823 cycles ( 235.1 µs) — spec ≤ 1120 : OK
+  P2   =   642 cycles ( 183.4 µs) — spec ≤ 1120 : OK
+  P2b  =   606 cycles ( 173.1 µs) — spec ≤ 1120 : OK
+  P3   =   959 cycles ( 274.0 µs) — spec ≤ 1120 : OK
+  P4   =   975 cycles ( 278.6 µs) — spec ≤ 1120 : OK
+  P5   =  1091 cycles ( 311.7 µs) — spec ≤ 1120 : OK
+  P1 cible interne Z8 ≤ 850 : OK
+  pire cas global v4 = 1091 cycles (311.7 µs) — marge spec 29 cycles
+  contrôle : garde 5 sur P5 donnerait 1292 cycles — ≥ 1120, d’où la garde 4
+
+Verdict comptage : OK
+comptage exit=0

@@ -1,0 +1,23 @@
+=== T2 : budget (count_loop_cycles_z8.py, voir runner) ===
+  P1 823 ≤ 850 (cible interne Z8) ; P1-P5 = 823/642/606/959/975/1091 ≤ 1120 ; pire cas P5 marge 29 cycles ; garde 4 justifiée (garde 5 = 1292)
+
+=== T3 : z8_t9b_sature (non-régression fonctionnelle, fenêtre 60 ms) ===
+
+=== T4 : latences rafale — cible étalement ≤ 3 ms CONSERVÉE (actée Jérôme) ; références v3 : 3,04 / 21,17 / 11,73 ms ===
+  1er mapping à 26.23 ms, dernier à 28.79 ms
+  étalement drain = 2.56 ms (cible ≤ 3, v3 : 3,04)
+  1re arrivée→1er mapping = 21.23 ms (cible ≤ 24, v3 : 21,17)
+  dernière arrivée→dernier mapping = 11.31 ms (cible ≤ 12, v3 : 11,73)
+
+=== Références : z8_t9c_mapping / z8_t9d_running ===
+
+=== T5 : z8_t9e_multichan ===
+
+=== T6 : z8_stress_soutenu (rx_lost attendu 22, ISR hors scope ; tx_ovf mesuré — risque H3) ===
+  rx_bytes=100 rx_lost=23 tx_bytes=80 push=77 pop=77 isr_cnt=3 cmd=12/12 tx_ovf=0 occ_tx=0
+FAIL T6: rx_lost=22 attendu (ISR inchangé) — mesuré 23
+  tx_ovf=0 — le différé TX n'a pas fait déborder la TXFIFO sur ce vecteur (H3 non confirmé)
+
+---
+Total: 38 contrôles, 1 échecs
+analyse exit=1

@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~18:45 (session Z7, terminée).
+Dernière mise à jour : 27/12/2026 ~20:15 (session Z8, terminée).
 
 ## État vrai
 
@@ -160,10 +160,12 @@ Dernière mise à jour : 27/12/2026 ~18:45 (session Z7, terminée).
   (158/58/78/238/113), ZEXALL byte-identique à Z1. Preuves :
   `resultats/z7/` (NOTE-Z7.md §5 résultats, rapport_comparaison_sim.txt).
 
-- **Prochaine session = Z8** : suite pilote v3 — priorité cmd > TX en
-  backlog CMDFIFO (orientation Jérôme 27/12 actée), raccourcissement
-  passes ISR (NOTE-Z6 §5), ré-arbitration cible T4 drain (manquée de
-  0,04 ms en Z6).
+- **Prochaine session** : à arbitrer avec Jérôme — candidats :
+  (a) chantier ISR/FIFO rév. B côté pilote (conditionné à l'arbitrage
+  B côté MNS) si le déterminisme rx_lost est exigé ; (b) support
+  diagnostic S1b campagne v2 (banc capture dernier tick ENA —
+  re-exécuter `scripts/z7/compare_sim_z7.py`, verdict attendu :
+  H6B seul) ; (c) T10 mux (drapeau S3).
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec
@@ -174,6 +176,31 @@ Dernière mise à jour : 27/12/2026 ~18:45 (session Z7, terminée).
   banc v2, écarts attendus = classe H6B seule, tout écart hors
   {plateau, H6B, LAG1 résiduel} = alerte de première importance.
   **Z8 vert** explicite côté S1b. Consigné NOTE-Z7 §6.
+
+- **Z8 FAIT** (branche `z8`, poussée) : pilote instrument **v4** —
+  priorité **cmd > TX en backlog CMDFIFO** (orientation Jérôme 27/12
+  actée + vert S1b ; décisions posées avant NOTE : cible T4 ≤ 3 ms
+  conservée, ISR hors scope). `scripts/z8/pilote_v4.asm` (634 o) :
+  test de backlog sur le chemin TXBUSY=0 après service RX, avant
+  tx_try_pop ; backlog → cmds prioritaires (garde 1/4), TX différé.
+  **T4 cible ≤ 3 ms ATTEINTE : étalement drain 2,56 ms** (v3 : 3,04
+  manquée de 0,04 ; v2 : 4,90) ; 1re arr→1er map 21,23 ms ≤ 24 ;
+  dern arr→dern 11,31 ms ≤ 12. Budget : P1 823 ≤ 850 (cible Z8) ;
+  P1-P5 = 823/642/606/959/975/**1091** ≤ 1120 (pire cas P5, marge 29
+  cycles ; garde 4 justifiée). Finding consigné avant run : chemin
+  P5 v3 (1045) non compté en Z6. T3/T5/refs OK (rx_lost=0, 38
+  mappings exacts, tx_bytes=43 à 60 ms, conservation TX) ; écho TX
+  différé mesuré +2,94 ms (trade-off acté) ; **tx_ovf=0** sur stress
+  (H3 non confirmé). **T6 : 1 échec consigné** — rx_lost stress 23
+  vs 22 attendu (v3 re-joué : 22 déterministe ; mécanisme : phase des
+  passes ISR décalée par les timings de boucle ; cause racine
+  inchangée, ISR hors scope acté, vrai fix = FIFO rév. B côté MNS).
+  Non-régression : manifestes Z1-Z6 identiques, make test vert
+  (158/58/78/238/113), ZEXALL byte-identique. Rejouabilité : double
+  run, manifeste stable (37 payloads). Preuves : `resultats/z8/`
+  (NOTE-Z8.md §6, dumps/ 5 vecteurs, analyse_dumps_z8.txt 38
+  contrôles/1 échec documenté, compte_cycles_boucle_z8.txt,
+  zexall-z8.log).
 
 ## Prochain jalon (Z7 — candidats, à arbitrer)
 

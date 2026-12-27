@@ -619,3 +619,62 @@ attendus = H6B seule, tout écart hors {plateau, H6B, LAG1 résiduel} =
 alerte de première importance. Corrections MNS appliquées
 (`export_post.py` generator GHDL, `compare_pcm.py` taxonomie
 enrichie). **Z8 vert explicite.** Consigné NOTE-Z7 §6 et STATUS.md.
+
+---
+
+# Session Z8 — Pilote instrument v4 : priorité cmd > TX en backlog CMDFIFO (27/12/2026)
+
+**Contexte** : orientation Jérôme 27/12 actée « priorité cmd > TX en
+backlog CMDFIFO acceptable pour un instrument » + vert explicite S1b
+(réponse INBOX 18:45, condition « pas de contradiction » remplie en
+Z7). Décisions Jérôme posées avant NOTE : cible T4 étalement **≤ 3 ms
+conservée** ; **passes ISR hors scope** (re-mesure T6 à l'identique).
+NOTE préalable R1 : `resultats/z8/NOTE-Z8.md` (grille pré-enregistrée,
+enumération des chemins budget complétée AVANT run).
+
+**Implémentation** : `scripts/z8/pilote_v4.asm` (634 octets, +19 vs
+v3) — test de backlog CMDFIFO sur le chemin TXBUSY=0, après le service
+RX (RX prioritaire inchangé) et avant `tx_try_pop` : backlog vide →
+service TX v3 inchangé ; backlog non vide → commandes prioritaires
+selon la garde (1 en charge, 4 en idle), **TX différé** (pas de
+nouvel départ tant que le backlog persiste ; émission en cours
+continue). Invariants Z5 inchangés (boucle seule utilisatrice du bus,
+SPSC, zéro DI). Outillage : `gen_dump_scripts_z8.py`,
+`run_dumps_z8.sh`, `count_loop_cycles_z8.py` (6 chemins P1-P5),
+`analyze_dumps_z8.py` (critère de conservation TX : tx_bytes =
+émissions démarrées + occupation TXFIFO + tx_ovf).
+
+**Mesuré/vérifié** (double run, manifeste stable 37 payloads) :
+
+- **T1 OK** : manifestes Z1-Z6 identiques à HEAD, make test vert
+  (158/58/78/238/113), ZEXALL byte-identique à Z1, zéro changement
+  cœur C ;
+- **T2 OK** : P1 = **823 cycles** ≤ 850 (cible interne Z8 ; v3 : 777,
+  +46 = test backlog assumé) ; P1-P5 = 823/642/606/959/975/**1091**
+  tous ≤ 1120 spec ; pire cas global P5 = 1091 (marge 29 cycles) ;
+  garde 4 justifiée (garde 5 = 1292). Finding consigné avant run :
+  chemin P5 équivalent v3 (1045) non compté dans la grille Z6 — sans
+  conséquence spec ;
+- **T3 OK** : rx_lost=0, push=pop=40, CMDFIFO 38/38, 38 mappings
+  exacts, ovf nuls, conservation TX = 43, **tx_bytes=43 à 60 ms**,
+  émissions 320,000 µs, départs ≥ 320 µs ;
+- **T4 OK — CIBLE ≤ 3 ms ATTEINTE** : étalement drain **2,56 ms**
+  (v3 : 3,04 manquée de 0,04 ; v2 : 4,90) ; 1re arr→1er map 21,23 ms
+  ≤ 24 ; dern arr→dern map 11,31 ms ≤ 12. H1 confirmée : la cause
+  racine Z6 (itérations « TX servi » = charge) est adressée ;
+- **H2 mesuré** : écho TX différé de **+2,94 ms** pendant le backlog
+  (dernière émission 31,07 ms vs 28,13 ms v3) — trade-off acté ;
+- **T5 OK** : multi-canaux 6 écritures exactes, tx_bytes=12 ;
+- **T6 — 1 échec consigné honnêtement** : rx_lost stress = **23** vs
+  22 attendu (v3 re-joué : 22 déterministe ; v4 : 23 déterministe).
+  Mécanisme : timings de boucle modifiés → occupation RXFIFO à
+  l'entrée des passes ISR décalée → ±1 octet ; cause racine inchangée
+  (passes ISR, hors scope acté, vrai fix = FIFO rév. B côté MNS) ;
+- **H3 non confirmé** : **tx_ovf=0** — le différé TX n'a pas fait
+  déborder la TXFIFO 64 octets sur le stress ;
+- **T7 OK** : rejouabilité (double run, manifeste stable).
+
+**Findings transmis** : (1) rx_lost 23 vs 22 = phase des passes ISR,
+seul le chantier ISR/FIFO rév. B le lève si déterminisme strict exigé ;
+(2) pire cas v4 = 1091 cycles, marge 29 — à préserver dans toute
+évolution future du pilote.
