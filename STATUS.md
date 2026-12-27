@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~17:00 (session Z6, terminée).
+Dernière mise à jour : 27/12/2026 ~18:45 (session Z7, terminée).
 
 ## État vrai
 
@@ -138,6 +138,32 @@ Dernière mise à jour : 27/12/2026 ~17:00 (session Z6, terminée).
   (158/58/78/238/113), ZEXALL byte-identique, rejouabilité prouvée.
   Preuves : `resultats/z6/` (NOTE-Z6.md, dumps/ 5 vecteurs,
   analyse_dumps_z6.txt, compte_cycles_boucle_z6.txt, zexall-z6.log).
+
+- **Z7 FAIT** (branche `z7`, poussée) : support diagnostic S1b côté
+  oracle, **lecture seule stricte MNS** (campagne GHDL live).
+  Outillage `scripts/z7/compare_sim_z7.py` (comparaison indépendante
+  banc VHDL / oracle, classification PLATEAU > LAG1 > H6B > AUTRE,
+  verdict contradiction explicite, ré-exécutable). Run final sur
+  **11 vecteurs** : comptes 4801=4801 partout ; **0 PLATEAU**,
+  **61 LAG1** (lag 1 sample aux transitions, CONVENTIONS.md §2),
+  **11 H6B — 1 par vecteur, signature identique** (sample 3, banc=31
+  entre oracle 61→26, skew démarrage mixeur 4 phases §3), **0 AUTRE**.
+  **Verdict : PAS DE CONTRADICTION** → condition remplie pour enchaîner
+  **Z8** (suite pilote cmd>TX, orientation actée 27/12). D5 :
+  env_shape_04 recroisé des deux côtés (6 écarts = 5 LAG1 + 1 H6B,
+  queue identique 3168 samples, final 255=255=DAC[31], confirmation
+  indépendante preuve NC-1 `ce78848`). Note INBOX déposée à S1b avec
+  question d'arbitrage (convention d'échantillonnage à temps égal :
+  (a) documenter LAG1 borné — recommandée — ou (b) flag oracle
+  capture-après-front). Observation : sidecar sim `generator` stale
+  (ModelSim alors que campagne GHDL). Non-régression : make test vert
+  (158/58/78/238/113), ZEXALL byte-identique à Z1. Preuves :
+  `resultats/z7/` (NOTE-Z7.md §5 résultats, rapport_comparaison_sim.txt).
+
+- **Prochaine session = Z8** : suite pilote v3 — priorité cmd > TX en
+  backlog CMDFIFO (orientation Jérôme 27/12 actée), raccourcissement
+  passes ISR (NOTE-Z6 §5), ré-arbitration cible T4 drain (manquée de
+  0,04 ms en Z6).
 
 ## Prochain jalon (Z7 — candidats, à arbitrer)
 

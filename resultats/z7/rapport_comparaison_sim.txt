@@ -1,0 +1,153 @@
+# Rapport de comparaison indépendante banc VHDL / oracle (ZOTSynth Z7)
+# sim : /Volumes/Fichiers 2/MNS/resultats/s1-nc1/sim
+# références oracle : ['/Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen', '/Volumes/Fichiers 2/ZOTSynth/resultats/z3b/dumps']
+
+Vecteurs sim disponibles : 11
+
+--- env_shape_00
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_00.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 4
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+
+--- env_shape_01
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_01.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 4
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+
+--- env_shape_02
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_02.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 4
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+
+--- env_shape_03
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_03.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 4
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+
+--- env_shape_04
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_04.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 5
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=  0 banc= 26 Δ= +26 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle=  4 banc=  3 Δ=  -1 (oracle[i-1]=3)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 11 banc=  9 Δ=  -2 (oracle[i-1]=9)
+      sample  1295 (t=  26.979 ms) LAG1     oracle= 72 banc= 61 Δ= -11 (oracle[i-1]=61)
+      sample  1632 (t=  34.000 ms) LAG1     oracle=186 banc=159 Δ= -27 (oracle[i-1]=159)
+
+--- env_shape_05
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_05.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 5
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=  0 banc= 26 Δ= +26 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle=  4 banc=  3 Δ=  -1 (oracle[i-1]=3)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 11 banc=  9 Δ=  -2 (oracle[i-1]=9)
+      sample  1295 (t=  26.979 ms) LAG1     oracle= 72 banc= 61 Δ= -11 (oracle[i-1]=61)
+      sample  1632 (t=  34.000 ms) LAG1     oracle=186 banc=159 Δ= -27 (oracle[i-1]=159)
+
+--- env_shape_06
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_06.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 5
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=  0 banc= 26 Δ= +26 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle=  4 banc=  3 Δ=  -1 (oracle[i-1]=3)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 11 banc=  9 Δ=  -2 (oracle[i-1]=9)
+      sample  1295 (t=  26.979 ms) LAG1     oracle= 72 banc= 61 Δ= -11 (oracle[i-1]=61)
+      sample  1632 (t=  34.000 ms) LAG1     oracle=186 banc=159 Δ= -27 (oracle[i-1]=159)
+
+--- env_shape_07
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_07.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 5
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=  0 banc= 26 Δ= +26 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle=  4 banc=  3 Δ=  -1 (oracle[i-1]=3)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 11 banc=  9 Δ=  -2 (oracle[i-1]=9)
+      sample  1295 (t=  26.979 ms) LAG1     oracle= 72 banc= 61 Δ= -11 (oracle[i-1]=61)
+      sample  1632 (t=  34.000 ms) LAG1     oracle=186 banc=159 Δ= -27 (oracle[i-1]=159)
+
+--- env_shape_08
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_08.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 11
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+      sample  1969 (t=  41.021 ms) LAG1     oracle=159 banc=186 Δ= +27 (oracle[i-1]=186)
+      sample  2587 (t=  53.896 ms) LAG1     oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=31)
+      sample  2924 (t=  60.917 ms) LAG1     oracle=  9 banc= 11 Δ=  +2 (oracle[i-1]=11)
+      sample  3261 (t=  67.938 ms) LAG1     oracle=  3 banc=  4 Δ=  +1 (oracle[i-1]=4)
+      sample  3879 (t=  80.812 ms) LAG1     oracle=116 banc=136 Δ= +20 (oracle[i-1]=136)
+      sample  4216 (t=  87.833 ms) LAG1     oracle= 44 banc= 52 Δ=  +8 (oracle[i-1]=52)
+      sample  4553 (t=  94.854 ms) LAG1     oracle= 16 banc= 19 Δ=  +3 (oracle[i-1]=19)
+
+--- env_shape_09
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_09.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 4
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+
+--- env_shape_10
+    oracle : /Volumes/Fichiers 2/ZOTSynth/resultats/z2/dumps-z1-regen/env_shape_10.pcm
+    samples oracle=4801 banc=4801 (sidecar sim samples=4801, fs=48000.0, generator='tb_ym2149.vhd (ModelSim AE, VM MNS) + export_post.py')
+    écarts LAG1 : 10
+    écarts H6B : 1
+      sample     3 (t=   0.062 ms) H6B      oracle= 26 banc= 31 Δ=  +5 (oracle[i-1]=61)
+      sample     4 (t=   0.083 ms) LAG1     oracle=255 banc= 26 Δ=-229 (oracle[i-1]=26)
+      sample   340 (t=   7.083 ms) LAG1     oracle= 99 banc=116 Δ= +17 (oracle[i-1]=116)
+      sample   677 (t=  14.104 ms) LAG1     oracle= 37 banc= 44 Δ=  +7 (oracle[i-1]=44)
+      sample  1295 (t=  26.979 ms) LAG1     oracle=  6 banc=  7 Δ=  +1 (oracle[i-1]=7)
+      sample  2587 (t=  53.896 ms) LAG1     oracle= 16 banc= 13 Δ=  -3 (oracle[i-1]=13)
+      sample  2924 (t=  60.917 ms) LAG1     oracle= 44 banc= 37 Δ=  -7 (oracle[i-1]=37)
+      sample  3261 (t=  67.938 ms) LAG1     oracle=116 banc= 99 Δ= -17 (oracle[i-1]=99)
+      sample  3879 (t=  80.812 ms) LAG1     oracle=116 banc=136 Δ= +20 (oracle[i-1]=136)
+      sample  4216 (t=  87.833 ms) LAG1     oracle= 44 banc= 52 Δ=  +8 (oracle[i-1]=52)
+      sample  4553 (t=  94.854 ms) LAG1     oracle= 16 banc= 19 Δ=  +3 (oracle[i-1]=19)
+
+=== TOTAUX ===
+vecteurs comparés : 11 (sans référence : 0, identiques bit à bit : 0, comptes différents : 0)
+écarts PLATEAU  : 0
+écarts LAG1     : 61
+écarts H6B      : 11
+écarts AUTRE    : 0
+
+VERDICT : PAS DE CONTRADICTION — 0 écart de plateau, 0 écart AUTRE ; tous les écarts sont LAG1 (convention d'échantillonnage à temps égal) ou H6B (skew mixeur 4 phases documenté), plateaux stricts identiques.
+

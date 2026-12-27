@@ -550,3 +550,60 @@ d'idle initiale trop stricte (TXBUSY=0 + TXFIFO vide classé charge).
 Z7 — **priorité cmd > TX en backlog CMDFIFO « acceptable pour un
 instrument »**, laissée à ZOTSynth ; ne bloque ni S1b ni S2/S3 côté
 MNS. Consigné dans NOTE-Z6 §6 et STATUS.md.
+
+---
+
+# Session Z7 — Support diagnostic S1b (27/12/2026)
+
+**Contexte** : campagne S1b GHDL live côté MNS (branche MNS `ce78848`,
+preuve NC-1 + 27 vecteurs T1-T3). Orientation Jérôme 27/12 : « support
+diag puis Z7[Z8] si pas de contradiction ». Session Z7 = support
+diagnostic **côté oracle, lecture seule stricte sur MNS** (aucune
+interférence avec la campagne live). NOTE préalable : `resultats/z7/NOTE-Z7.md`
+(scope D1-D8, grille pré-enregistrée R11).
+
+**Livrable** : outillage réutilisable `scripts/z7/compare_sim_z7.py`
+(comparaison indépendante banc VHDL / références oracle, classification
+PLATEAU > LAG1 > H6B > AUTRE, verdict de contradiction explicite,
+ré-exécutable à chaque nouveau vecteur) + rapport
+`resultats/z7/rapport_comparaison_sim.txt`.
+
+**Mesuré/vérifié** (run final, 11 vecteurs présents — campagne en
+cours) :
+
+- **D1** outillage livré et exécuté (bug de chemin `ROOT` détecté au
+  premier run, corrigé, re-run complet) ;
+- **D2/D3** : comptes **4801 = 4801 sur les 11 vecteurs** ; **0 écart
+  PLATEAU**, **61 écarts LAG1** (tous `banc[i]==oracle[i-1]` aux
+  transitions, convention d'échantillonnage §2), **11 écarts H6B —
+  exactement 1 par vecteur, signature identique** (sample 3,
+  banc=31 entre oracle 61→26, skew démarrage mixeur 4 phases §3),
+  **0 AUTRE** ;
+- **D4 verdict : PAS DE CONTRADICTION** — la condition pour enchaîner
+  Z8 (suite pilote cmd>TX) est remplie côté oracle ; l'outillage
+  reste re-exécutable et basculera à « contradiction » (exit 1) si un
+  prochain vecteur présente un écart PLATEAU/AUTRE ;
+- **D5** env_shape_04 : recroisement des comptes des deux côtés
+  (S1b « 6 TRANSITION » = Z7 5 LAG1 + 1 H6B = 6 écarts), queue
+  identique 3168 samples, final **255 = 255 = DAC[31]** → confirmation
+  indépendante de la preuve NC-1 (commit MNS `ce78848`) ; queues
+  identiques aussi sur env_shape_08 (247 samples, 8=8) et env_shape_00
+  (3505 samples, 0=0) ;
+- **D6** note INBOX déposée à S1b
+  (`2026-12-27-info-zotsynth-z7-support-diag.md`) : recroisement,
+  qualification fine, observation sidecar `generator` stale
+  (ModelSim/GHDL), + question d'arbitrage sur la convention
+  d'échantillonnage à temps égal (option (a) documenter l'écart LAG1
+  borné — recommandée — ou (b) flag oracle capture-après-front, non
+  implémenté en Z7) ;
+- **D7** non-régression : make test vert (158/58/78/238/113), ZEXALL
+  **byte-identique à Z1** (`cmp` OK) — outillage Python seul, zéro
+  changement du cœur C ;
+- **D8** présents rapports + commit/push branche `z7`.
+
+**Prochaine étape** : Z8 = suite pilote v3 avec l'orientation actée
+« priorité cmd > TX en backlog CMDFIFO acceptable pour un instrument »
+(+ raccourcissement passes ISR, trade-off NOTE-Z6 §5, + ré-arbitration
+cible T4 étalement drain manquée de 0,04 ms en Z6) — enchaînée puisque
+le verdict Z7 est « pas de contradiction », sous réserve de la réponse
+S1b sur le thread INBOX.
