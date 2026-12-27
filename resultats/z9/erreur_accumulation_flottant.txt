@@ -1,0 +1,3 @@
+next_tick_time : erreur max = 1.884e-13 s apres 175000 ticks (tick 174998) = 3.297e-07 ticks = 9.042e-09 echantillons
+next_sample_time : erreur max = 6.856e-15 s apres 4800 echantillons = 3.291e-10 echantillons
+Conclusion : l'erreur flottante est ~7 ordres de grandeur sous l'ecart LAG1 observe (0,11 echantillon = 4 ticks).

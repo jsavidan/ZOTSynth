@@ -678,3 +678,50 @@ SPSC, zéro DI). Outillage : `gen_dump_scripts_z8.py`,
 seul le chantier ISR/FIFO rév. B le lève si déterminisme strict exigé ;
 (2) pire cas v4 = 1091 cycles, marge 29 — à préserver dans toute
 évolution future du pilote.
+
+---
+
+# Session Z9 — Contre-vérification oracle du diagnostic LAG1 (S1b) + arbitrage (a) acté (27/12/2026)
+
+**Contexte** : diagnostic MNS/S1b `diagnostic-LAG1.md` (commit `eba217a`)
+concluant « DUT exact, oracle flottant dérive » avec 3 options soumises
+à arbitrage Jérôme. Contre-vérification côté oracle (propriétaire de
+l'oracle), puis arbitrage Jérôme : **option (a) actée — LAG1 accepté
+comme classe documentée avec la cause CORRIGÉE** ; option (b) écartée ;
+note INBOX déposée à S1b (autorisée).
+
+**Vérifié (instruments sur le code oracle réel, `ay.c` non modifié)** :
+
+- Harnais tick-par-tick `scripts/z9/diag_lag1_oracle.c` rejouant
+  env_shape_00 : **PCM byte-identique à la référence** (4801/4801,
+  diff=0) → observations fiables ; pas d'enveloppe oracle aux ticks
+  **2154+2048k, parfaitement réguliers et entiers** (zéro gigue dans
+  le domaine tick) ;
+- erreur d'accumulation flottante mesurée : **1,9e-13 s max** sur
+  100 ms = 3,3e-7 ticks ≈ **9e-9 échantillon** (~7 ordres de grandeur
+  sous l'écart LAG1) ;
+- **offset oracle vs DUT = 4 ticks CONSTANT** sur les 3 transitions
+  LAG1 (oracle 12394/24682/47210 vs DUT 12398/24686/47214, skew mixer
+  déduit) — un offset constant ne peut pas venir de la flottante.
+
+**Cause réelle établie** : décalage de phase constant de **4 ticks
+(256 cycles CLK = 0,11 échantillon)** entre les deux bases de temps
+entières ; phase absolue des compteurs free-running arbitraire des
+deux côtés à la mise sous tension (oracle init 0 ; VHDL `env_gen_cnt`
+non initialisé, pas de reset module ; power-up indéfini sur silicium
+réel aussi — aucune phase normative). Le LAG1 ne se manifeste que quand
+le pas tombe à < ~0,11 échantillon après une frontière (3/29
+transitions) — cohérent avec les accords partout ailleurs. Le balayage
+d'offset S1b (±0,5/±1 échantillon) était trop grossier pour détecter
+256 cycles ; test à −256 cycles non fait (suggéré à S1b).
+
+**Arbitrage acté** : (a) LAG1 accepté, cause corrigée documentée,
+critère Z7 inchangé (0 plateau), aucun changement de code ; (b)
+écartée (base entière ne supprimerait pas un offset de phase ; coût
+certain, gain nul) ; piste restante si bit-identique requis un jour :
+alignement de phase à arbitrer.
+
+**Preuves** : `resultats/z9/` (NOTE-Z9.md, diag_lag1_oracle_env_shape_00.txt,
+erreur_accumulation_flottant.txt), `scripts/z9/diag_lag1_oracle.c`.
+**INBOX** : `2026-12-27-info-zotsynth-z9-contre-verif-lag1.md` (nouveau
+thread vers S1b). Aucun changement du cœur C.

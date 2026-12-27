@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~20:15 (session Z8, terminée).
+Dernière mise à jour : 27/12/2026 ~21:15 (session Z9, terminée).
 
 ## État vrai
 
@@ -166,6 +166,27 @@ Dernière mise à jour : 27/12/2026 ~20:15 (session Z8, terminée).
   diagnostic S1b campagne v2 (banc capture dernier tick ENA —
   re-exécuter `scripts/z7/compare_sim_z7.py`, verdict attendu :
   H6B seul) ; (c) T10 mux (drapeau S3).
+
+- **Z9 FAIT** (branche `z9`, poussée) : contre-vérification oracle du
+  diagnostic LAG1 S1b (commit MNS `eba217a`, « oracle flottant
+  dérive »). **Cause réelle établie : offset de phase CONSTANT de
+  4 ticks (256 cycles CLK = 0,11 échantillon) entre les deux bases de
+  temps entières — PAS une dérive flottante** (erreur float mesurée
+  1,9e-13 s = 9e-9 échantillon, ~7 ordres de grandeur sous l'écart).
+  Preuves : harnais tick-par-tick `scripts/z9/diag_lag1_oracle.c`
+  reproduisant le PCM référence **byte-identique** (4801/4801) ;
+  pas d'enveloppe oracle aux ticks 2154+2048k parfaitement réguliers ;
+  δ=4 ticks constant sur les 3 transitions LAG1 (oracle
+  12394/24682/47210 vs DUT 12398/24686/47214). Phase de power-up
+  arbitraire des deux côtés (oracle init 0 ; VHDL `env_gen_cnt` non
+  initialisé, pas de reset) — aucune phase normative. **Arbitrage
+  Jérôme acté : option (a) — LAG1 accepté comme classe documentée
+  avec cause corrigée, critère Z7 inchangé (0 plateau), aucun
+  changement de code ; option (b) écartée** (base entière ne
+  supprimerait pas un offset de phase). Note INBOX déposée à S1b
+  (`2026-12-27-info-zotsynth-z9-contre-verif-lag1.md`) avec suggestion
+  du test à −256 cycles. Preuves : `resultats/z9/` (NOTE-Z9.md,
+  diag_lag1_oracle_env_shape_00.txt, erreur_accumulation_flottant.txt).
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec
