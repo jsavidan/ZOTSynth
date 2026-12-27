@@ -1,0 +1,10 @@
+=== spa_res_sweep_lp ===
+  RMS par fenêtre (RES 0→15) : 139.9 152.8 169.2 188.3 209.1 230.8 254.0 277.7 301.6 326.4 351.5 376.4 401.9 427.8 453.1 479.2
+  tendance première→dernière fenêtre : croissant (consignée, pas un critère)
+  clip_final = 0 (attendu 0 à VOL=64)
+=== spa_res_sweep_hp ===
+  RMS par fenêtre (RES 0→15) : 77.3 100.2 123.9 148.1 173.1 198.3 223.8 249.6 275.3 301.3 327.2 353.5 379.3 405.5 431.8 457.7
+  tendance première→dernière fenêtre : croissant (consignée, pas un critère)
+  clip_final = 0 (attendu 0 à VOL=64)
+
+Total: 25 contrôles, 0 échecs

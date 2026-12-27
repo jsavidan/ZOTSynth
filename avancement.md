@@ -778,3 +778,56 @@ suggestion d'étendre la liste close documentée (CONVENTIONS.md §7).
 
 **Preuves** : `resultats/z10/` (NOTE-Z10.md, rapport_comparaison_sim.txt),
 `scripts/z7/compare_sim_z7.py` (corrigé, branche `z10`).
+
+---
+
+# Session Z11 — Support S2 côté oracle : readiness Z2 + gap T5 comblé + outil comparaison filtrée grille R11 (27/12/2026)
+
+**Contexte** : MNS ouvre S2 (commit `9b367fa`, S2 préparatoire : LUT
+1,75 MHz, mesures tolérance, NOTEs R1/R11 avec grille chiffrée ≤2 LSB
+max / ≤0,5 RMS hors saturation, classes closes {ARRONDI, PHASE-DECIM,
+CLIP}), en attente du go Jérôme pour S2a. L'oracle ZOTSynth Z2 et
+`compare_pcm.py` sont cités sources normatives par MNS. Décision
+Jérôme : **Z11 = support S2 oracle**. NOTE préalable R1 :
+`resultats/z11/NOTE-Z11.md` (grille D1-D7 pré-enregistrée).
+
+**Mesuré/vérifié** :
+
+- **D1 readiness Z2** : 66 contrôles, 0 échec — 8 sidecars conformes
+  (fa=1,75 MHz, fs_filter=1,75 MHz, export 48 kHz, s16le unités mix
+  PE=765, filt_samples==samples), manifeste SHA256 identique à HEAD
+  → « PRÊT pour S2 » ;
+- **D2/D3 gap T5 comblé** : nouveaux vecteurs `spa_res_sweep_lp` /
+  `spa_res_sweep_hp` (miroir de res_sweep_bp : RES 0..15, CUTOFF=96,
+  ton ≈ fc, VOL=64) générés derrière le drapeau SPA existant (**zéro
+  changement cœur C**), exécutés (50401 samples), analysés : 25
+  contrôles 0 échec (reglog 16 écritures exactes, filtre actif, RMS
+  par fenêtre non constant, clip=0, brut LP==HP). Mesure consignée :
+  RMS croissants monotone avec RESONANCE en LP (139,9→479,2) et HP
+  (77,3→457,7) — physique TPT à f≈fc. Rejouabilité : double run
+  byte-identique, manifeste payloads ;
+- **D4/D5 outil de comparaison S2** `scripts/z11/compare_filt_s2.py` :
+  métriques max abs/RMS en LSB (unités mix) sur export décimé, seuils
+  R11 ≤2/≤0,5, classes closes {ARRONDI, PHASE-DECIM, CLIP} + AUTRE =
+  alerte, verdict explicite + exit codes. **Auto-tests 5/5 OK**
+  (oracle-vs-oracle, ±1 LSB, +3 LSB plate → AUTRE, injections pente →
+  PHASE-DECIM/AUTRE discriminés exactement, CLIP rail ±4096 compté à
+  part) ;
+- **Raffinement de règle consigné** : la règle PHASE-DECIM initiale
+  (décalage ±1 sample) était physiquement fausse — l'incertitude R11
+  est ±1 tick AY = 0,027 échantillon ; remplacée AVANT toute donnée
+  FPGA réelle par la borne |d| ≤ 2 + (fs/fA)×pente locale. Consigné
+  NOTE-Z11 §5 ;
+- **D6** : manifestes Z1-Z10 identiques à HEAD, make test vert
+  (158/58/78/238/113), ZEXALL byte-identique, **zéro changement cœur
+  C**.
+
+**Livrables S2** : références oracle filtrées 10 vecteurs (8 Z2 + 2
+Z11, couverture §7 T5 complète LP/BP/HP × RES 0..15) + outil de
+comparaison prêt à l'emploi dès réception d'un export FPGA s16le
+48 kHz grille unités mix. En attente côté MNS : go S2a puis export
+FPGA pour la comparaison H2 sur vecteurs réels.
+
+**Preuves** : `resultats/z11/` (NOTE-Z11.md, readiness_z2.txt,
+analyse_dumps_z11.txt, compare_filt_s2_self_test.txt, dumps/,
+zexall-z11.log), `scripts/z11/` (4 outils).

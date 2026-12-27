@@ -1,0 +1,13 @@
+Sidecars Z2 trouvés : 8
+  spa_clip: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=16801 OK
+  spa_cutoff_sweep_bp: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=50401 OK
+  spa_cutoff_sweep_hp: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=50401 OK
+  spa_cutoff_sweep_lp: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=50401 OK
+  spa_default_env: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=4801 OK
+  spa_default_tone: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=4800 OK
+  spa_detect: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=2401 OK
+  spa_res_sweep_bp: fa=1750000.0 fs_filt=1750000.0 export=48000.0 samples=50401 OK
+  manifeste SHA256 Z2 : identique à HEAD
+
+Total: 66 contrôles, 0 échecs
+READINESS Z2 : PRÊT pour S2

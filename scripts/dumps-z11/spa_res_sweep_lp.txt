@@ -1,0 +1,17 @@
+# spa_res_sweep_lp — T5 (Z11) — balayage RESONANCE 0..15 (~62 ms/pas), CUTOFF=96 (fc≈2982 Hz), ton TP=37 (fT≈2956 Hz ≈ fc), mode LP, VOL=64 — comble le gap couverture §7 T5
+# Généré par scripts/z11/gen_dump_scripts_z11.py (ZOTSynth Z11).
+# Miroir de spa_res_sweep_bp (Z2) en mode LP — comble le gap
+# couverture spec §7 T5 (balayages RESONANCE 0..15 en LP/BP/HP).
+# Programme Z80 assemblé à la main, chargé en 0x8000, DI puis boucle.
+# Attendu : reglog 16 écritures $12 = 00..0F aux valeurs
+# exactes ; filtre actif (filt ≠ brut) ; RMS par fenêtre
+# (16 fenêtres délimitées par le reglog) non constant ;
+# CLIP mesuré et consigné (attendu 0 à VOL=64).
+name spa_res_sweep_lp
+desc T5 (Z11) — balayage RESONANCE 0..15 (~62 ms/pas), CUTOFF=96 (fc≈2982 Hz), ton TP=37 (fT≈2956 Hz ≈ fc), mode LP, VOL=64 — comble le gap couverture §7 T5
+load 0x8000
+duration_ms 1050
+fa 1750000
+fs 48000
+spa 1
+hex F3 01 FD FF 3E 07 ED 79 01 FD BF 3E 3E ED 79 01 FD FF 3E 08 ED 79 01 FD BF 3E 0F ED 79 01 FD FF 3E 00 ED 79 01 FD BF 3E 25 ED 79 01 FD FF 3E 01 ED 79 01 FD BF 3E 00 ED 79 01 FD FF 3E 10 ED 79 01 FD BF 3E 00 ED 79 01 FD FF 3E 11 ED 79 01 FD BF 3E 60 ED 79 01 FD FF 3E 12 ED 79 01 FD BF 3E 00 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 01 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 02 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 03 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 04 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 05 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 06 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 07 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 08 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 09 ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0A ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0B ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0C ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0D ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0E ED 79 01 9A 20 0B 78 B1 20 FB 01 FD FF 3E 12 ED 79 01 FD BF 3E 0F ED 79 01 9A 20 0B 78 B1 20 FB 18 FE

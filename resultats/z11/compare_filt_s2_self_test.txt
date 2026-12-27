@@ -1,0 +1,6 @@
+--- self-test a_oracle_vs_oracle: OK (verdict CONFORME, classes {'CLIP': 0, 'ARRONDI': 50401, 'PHASE-DECIM': 0, 'AUTRE': 0})
+--- self-test b_arrondi_1lsb_10pct: OK (verdict CONFORME, classes {'CLIP': 0, 'ARRONDI': 50401, 'PHASE-DECIM': 0, 'AUTRE': 0})
+--- self-test c_autre_plate: OK (verdict ALERTE, classes {'CLIP': 0, 'ARRONDI': 3600, 'PHASE-DECIM': 0, 'AUTRE': 400})
+--- self-test d_phase_decim: OK (verdict ALERTE, classes {'CLIP': 0, 'ARRONDI': 50001, 'PHASE-DECIM': 200, 'AUTRE': 200}, injections forte_pente=200 faible_pente=200)
+--- self-test e_clip: OK (verdict CONFORME, classes {'CLIP': 1977, 'ARRONDI': 14824, 'PHASE-DECIM': 0, 'AUTRE': 0})
+Self-tests : TOUS OK (5/5)

@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~22:15 (session Z10, terminée).
+Dernière mise à jour : 27/12/2026 ~23:00 (session Z11, terminée).
 
 ## État vrai
 
@@ -161,11 +161,10 @@ Dernière mise à jour : 27/12/2026 ~22:15 (session Z10, terminée).
   `resultats/z7/` (NOTE-Z7.md §5 résultats, rapport_comparaison_sim.txt).
 
 - **Prochaine session** : à arbitrer avec Jérôme — candidats :
-  (a) chantier ISR/FIFO rév. B côté pilote (conditionné à l'arbitrage
-  B côté MNS) si le déterminisme rx_lost est exigé ; (b) support
-  diagnostic S1b campagne v2 (banc capture dernier tick ENA —
-  re-exécuter `scripts/z7/compare_sim_z7.py`, verdict attendu :
-  H6B seul) ; (c) T10 mux (drapeau S3).
+  (a) exécution de la comparaison S2 H2 sur export FPGA réel dès que
+  S2a/S2b livre (outil `compare_filt_s2.py` prêt) ; (b) chantier
+  ISR/FIFO rév. B côté pilote si le déterminisme rx_lost est exigé ;
+  (c) T10 mux (drapeau S3).
 
 - **Z9 FAIT** (branche `z9`, poussée) : contre-vérification oracle du
   diagnostic LAG1 S1b (commit MNS `eba217a`, « oracle flottant
@@ -219,6 +218,27 @@ Dernière mise à jour : 27/12/2026 ~22:15 (session Z10, terminée).
   §7). Non-régression : make test vert, ZEXALL byte-identique, zéro
   changement cœur C. Preuves : `resultats/z10/` (NOTE-Z10.md,
   rapport_comparaison_sim.txt).
+
+- **Z11 FAIT** (branche `z11`, poussée) : support **S2 côté oracle**
+  (MNS ouvre S2, commit `9b367fa` ; décision Jérôme « Z11 = support
+  S2 oracle »). D1 readiness Z2 : 66 contrôles 0 échec → références
+  filtrées PRÊTES (fa 1,75 MHz, export 48 kHz, s16le unités mix
+  PE=765). D2/D3 gap spec §7 T5 comblé : nouveaux vecteurs
+  `spa_res_sweep_lp`/`spa_res_sweep_hp` (RES 0..15, miroir du BP Z2)
+  derrière le drapeau SPA existant — **zéro changement cœur C** —
+  25 contrôles 0 échec, RMS croissants monotone avec RESONANCE en LP
+  et HP (consigné), rejouabilité double run. D4/D5 outil
+  `scripts/z11/compare_filt_s2.py` (grille R11 : max abs/RMS LSB,
+  seuils ≤2/≤0,5, classes closes {ARRONDI, PHASE-DECIM, CLIP}, AUTRE
+  = alerte) + **auto-tests 5/5 OK**. Raffinement de règle consigné :
+  PHASE-DECIM bornée par |d| ≤ 2 + (fs/fA)×pente locale (±1 tick AY =
+  0,027 échantillon, pas ±1 sample) — corrigé avant toute donnée FPGA
+  réelle. D6 : manifestes Z1-Z10 identiques, make test vert, ZEXALL
+  byte-identique. Livrables S2 : 10 vecteurs filtrés (couverture
+  §7 T5 complète) + outil prêt dès réception d'un export FPGA s16le
+  48 kHz. Preuves : `resultats/z11/` (NOTE-Z11.md, readiness_z2.txt,
+  analyse_dumps_z11.txt, compare_filt_s2_self_test.txt, dumps/,
+  zexall-z11.log), `scripts/z11/` (4 outils).
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec
