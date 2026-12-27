@@ -229,13 +229,19 @@ oracle prêts pour les comparaisons FPGA.
   premier build filtré.
 - **INT puce SPA** : étude séparée côté MNS, hors rév. B (arbitrage B) —
   ne rien implémenter côté oracle tant que la spec ne l'acte pas.
+- **Orientation Z7 actée (Jérôme, 27/12/2026)** : priorité
+  **cmd > TX en backlog CMDFIFO** « acceptable pour un instrument »,
+  confiée à ZOTSynth pour Z7 ; ne bloque ni S1b ni S2/S3 côté MNS
+  (finding full-duplex écho Z6).
 - **Z7** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
   « Prochain jalon » ci-dessus).
-- **Finding Z6 transmis pour arbitrage** : full-duplex écho à cadence
-  exacte non soutenable mono-thread à 3,5 MHz (coût d'itération 777
-  cycles → visites TXBUSY ~444 µs > 320 µs) ; option priorité
-  cmd > TX quand CMDFIFO en backlog ; cible T4 étalement drain
-  (≤ 3 ms) manquée de 0,04 ms en Z6 — à ré-arbitrer éventuellement.
+- **Finding Z6 — orientation actée par Jérôme (27/12/2026)** :
+  full-duplex écho à cadence exacte non soutenable mono-thread à
+  3,5 MHz (coût d'itération 777 cycles → visites TXBUSY ~444 µs >
+  320 µs) ; la **priorité cmd > TX en backlog CMDFIFO est laissée à
+  ZOTSynth pour Z7**, orientation « acceptable pour un instrument » ;
+  ne bloque ni S1b ni S2/S3 côté MNS. Cible T4 étalement drain
+  (≤ 3 ms) manquée de 0,04 ms en Z6 — à ré-arbitrer en Z7.
 - **CoreMIDI** : plus tard ou jamais (Z3 = fichiers seulement).
 - **SSH GitHub** : enregistrer une clé pour rétablir le push SSH.
 

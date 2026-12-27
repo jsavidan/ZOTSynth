@@ -545,3 +545,8 @@ cibles dérivées documentées).
 **Bugs trouvés et corrigés (consignés NOTE-Z6 §6)** : `ei` oublié
 avant la boucle v3 initial (isr_cnt=0, rx_ovf=37) ; définition
 d'idle initiale trop stricte (TXBUSY=0 + TXFIFO vide classé charge).
+
+**Post-scriptum Z6 (27/12/2026)** : Jérôme acte l'orientation pour
+Z7 — **priorité cmd > TX en backlog CMDFIFO « acceptable pour un
+instrument »**, laissée à ZOTSynth ; ne bloque ni S1b ni S2/S3 côté
+MNS. Consigné dans NOTE-Z6 §6 et STATUS.md.

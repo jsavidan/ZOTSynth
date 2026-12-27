@@ -141,9 +141,10 @@ Runner : `scripts/run_dumps_z6.sh` ; analyse :
     deux sens n'est pas soutenable mono-thread à 3,5 MHz avec ce
     coût d'itération ; la spec priorise d'ailleurs le RX
     (« RX est prioritaire dans l'esprit instrument », §3bis), ce que
-    le pilote respecte (rx_lost=0). Option d'arbitrage pour Jérôme :
-    priorité cmd > TX quand la CMDFIFO est en backlog (drainerait
-    plus vite, au prix d'un retard d'écho accru).
+    le pilote respecte (rx_lost=0). Option priorité cmd > TX quand la CMDFIFO est en
+    backlog : **orientation actée par Jérôme le 27/12/2026** —
+    « priorité cmd>TX en backlog acceptable pour un instrument »,
+    laissée à ZOTSynth pour Z7 ; ne bloque ni S1b ni S2/S3 côté MNS.
 - **T5 OK** — multi-canaux (G3) : z6_t9e_multichan (0x90/0x91/0x92)
   → **6 écritures reglog aux valeurs exactes** (W$11=3C, W$13=40,
   W$11=40, W$13=41, W$11=43, W$13=42), CMDFIFO 6/6, tx_bytes=12,
