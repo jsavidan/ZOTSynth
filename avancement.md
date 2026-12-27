@@ -66,6 +66,10 @@ Style MNS : mesuré/vérifié, chaque affirmation avec sa preuve.
   session est partageable.
 - **Verdict Z0 : FAIT.** Build M1 OK, tests unitaires OK, ZEXALL 67/67.
   Commit amont figé consigné : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`.
+- **Arbitrage horloge AY (clôture de session, Jérôme)** : l'oracle Z1
+  utilisera **1,77345 MHz** (défaut documenté, classique 128K) en
+  constante unique paramétrique ; réarbitrage après MNS/S1 si la mesure
+  du core MiST diffère (régénération des vecteurs dans ce cas, R10).
 
 ### Résultat ZEXALL (Z0)
 

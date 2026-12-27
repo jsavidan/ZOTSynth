@@ -52,17 +52,20 @@ Constats Z0 utiles pour Z1 (vérifiés sur le source) :
 - Convention de branches : `main` figé sur l'amont ; un jalon = une
   branche (`z0`…`z3`) empilées.
 - Remote du fork : `git@github.com:jsavidan/ZOTSynth.git` (remote `fork`).
+- **Horloge AY de l'oracle (Z1)** : défaut documenté **1,77345 MHz**
+  (classique 128K) en constante unique paramétrique, jamais codée en dur
+  dans les formules (spec §6bis). Arbitrage Jérôme 27/12/2026 : « on y va
+  comme ça pour le moment, on réarbitrera après MNS/S1 si besoin » (la
+  valeur effective du core MiST sera relevée en S1 côté MNS).
 
 ## Décisions en attente / arbitrages
 
+- **Réarbitrage horloge AY après MNS/S1** : si la mesure S1 du core MiST
+  diffère de 1,77345 MHz, mettre à jour la constante unique de l'oracle
+  et régénérer les vecteurs PCM de référence (R10 transposé).
 - **SSH GitHub** : enregistrer une clé de la machine sur le compte
   jsavidan pour rétablir le push SSH (actuellement pushurl HTTPS, voir
   « Remotes »).
-- **Z1** : valeur de l'horloge AY à utiliser dans l'oracle (la spec
-  §6bis impose une constante unique paramétrique, jamais codée en dur ;
-  la valeur effective du core MiST sera relevée en S1 côté MNS) —
-  proposer un défaut documenté (ex. 1,77345 MHz, classique 128K) en
-  ouverture de Z1.
 - **Z3** : assembleur pour le programme de test Z80 (pasmo / z88dk /
   sjasmplus) — à trancher avec Jérôme en ouverture de Z3.
 - **Z3** : CoreMIDI plus tard ou jamais (Z3 = fichiers/pipes seulement,
