@@ -269,6 +269,15 @@ validation réelle S2).
   vecteur prioritaire = sweeps RESONANCE Z11 LP/HP** + sources de
   rejouage, question BP 1er lot. Consigné NOTE-Z11 §9. En attente :
   réponse S2 (2e échange du thread).
+  **Réponse S2 reçue (28/12 ~00:20, thread clos)** : validation réelle
+  confirmée des deux côtés (« H2 validée sur ce vecteur de démo »),
+  **BP accepté d'emblée — 1er lot T5 = LP+BP+HP**
+  (`spa_res_sweep_{lp,bp,hp}`) ; build S2b en cours en VM, rejouage
+  lancé après build → 3 exports FPGA attendus. Point de phase signalé :
+  capture psg_left à l'ancienne valeur au front ce_psg (décalage 1 tick)
+  à aligner avec l'oracle — classe PHASE-DECIM borne déjà ±1 tick AY par
+  construction. Consigné NOTE-Z11 §10. **Prochain événement : les 3
+  exports FPGA RES sweep → comparaison compare_filt_s2.py.**
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

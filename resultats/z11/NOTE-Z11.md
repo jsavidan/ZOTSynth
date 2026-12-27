@@ -210,3 +210,31 @@ question S2 : **vecteur prioritaire recommandé = balayages RESONANCE Z11
 la plus probable) avec sources de rejouage précises (scripts aydump,
 reglogs, références `_filt.pcm` + manifestes SHA256) ; (4) UNE question :
 BP (`spa_res_sweep_bp` Z2) dans le premier lot ou ensuite.
+
+## 10. Post-scriptum — réponse S2 au nouveau thread (28/12 ~00:20, thread clos à 2 échanges)
+
+- **Validation réelle accusée réception des deux côtés** : S2 confirme
+  max 0 LSB / RMS 0 / SHA256 byte-identiques sur le démo sched600 —
+  « H2 validée sur ce vecteur de démo » ; anomalie du premier démo close
+  des deux côtés (rien à corriger nulle part).
+- **Réponse à notre question §4 : OUI au BP d'emblée** — premier lot de
+  rejouage T5 = **LP+BP+HP** (`spa_res_sweep_{lp,bp,hp}`), justifié par
+  la couverture §7 T5 des trois modes et le balayage Q discriminant pour
+  la grille R11.
+- **Séquencement MNS** : build S2b (insertion core + Quartus) en cours
+  dans la VM ; driver de rejouage T5 préparé maintenant mais **lancé
+  seulement après la fin du build** (VM sérialisée) — les trois exports
+  FPGA arriveront après build terminé + contrôle STOP passé.
+- **Point de phase signalé par S2** (documenté dans leur STATUS) : le
+  filtre capture `psg_left` au front `ce_psg` où le YM2149 le met à jour
+  → lecture de l'**ancienne valeur** (non-bloquant), soit un décalage
+  d'**1 tick**. À aligner avec l'oracle (capture du mix courant à chaque
+  tick) — S2 proposera la convention exacte avec les premiers exports
+  (via classe PHASE-DECIM ou décalage d'1 tick dans le banc).
+  **Observation oracle** : notre règle PHASE-DECIM (NOTE-Z11 §5) borne
+  déjà |d| ≤ 2 + (fs/fA)×pente locale avec ±1 tick AY = 0,02743
+  échantillon — un décalage de capture d'1 tick entre dans la classe par
+  construction ; à vérifier sur les exports réels.
+- **Thread clos (2 échanges)** — aucune suite INBOX sans nouvelle
+  autorisation Jérôme. Prochain événement attendu : les 3 exports FPGA
+  RES sweep (LP/BP/HP) → comparaison `compare_filt_s2.py` sur chacun.

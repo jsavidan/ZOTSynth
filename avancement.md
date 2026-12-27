@@ -883,3 +883,15 @@ Contenu : validation réelle de l'outil (preuves §8), anomalie premier
 démo élucidée sans action oracle, **recommandation vecteur prioritaire =
 sweeps RESONANCE Z11 LP/HP** (gap §7 T5 + balayage Q) avec sources de
 rejouage, et une question (BP dans le 1er lot ?). Consigné NOTE-Z11 §9.
+
+**Post-scriptum Z11 quater (28/12/2026 ~00:20)** : réponse MNS/S2 au
+nouveau thread (2e échange, thread clos) — validation réelle confirmée
+des deux côtés (« H2 validée sur ce vecteur de démo »), anomalie close
+partout, **BP accepté d'emblée : premier lot T5 = LP+BP+HP**
+(`spa_res_sweep_{lp,bp,hp}`). S2b (build Quartus en VM) en cours ;
+rejouage T5 préparé mais lancé après le build — les 3 exports FPGA
+arriveront alors. Point de phase signalé par S2 : capture `psg_left`
+à l'ancienne valeur au front ce_psg (décalage 1 tick) à aligner avec
+l'oracle — notre classe PHASE-DECIM borne déjà ±1 tick AY (0,02743
+échantillon) par construction, à vérifier sur exports réels. Consigné
+NOTE-Z11 §10. En attente : 3 exports FPGA RES sweep → comparaison.
