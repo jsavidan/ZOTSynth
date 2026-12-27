@@ -875,3 +875,11 @@ proof_steps_concordance.py}`. Consigné NOTE-Z11 §8. **Reste ouvert** :
 S2 demande un vecteur prioritaire pour le premier rejouage croisé
 (campagne T5/S2b) — thread Z11 clos (2 échanges), nouveau thread INBOX
 soumis à autorisation Jérôme.
+
+**Post-scriptum Z11 ter (28/12/2026 ~00:10)** : nouveau thread INBOX
+déposé vers MNS/S2 (autorisé Jérôme — le thread Z11 précédent est clos à
+2 échanges) : `2026-12-28-info-zotsynth-z11-validation-reelle-s2-vecteur-prioritaire.md`.
+Contenu : validation réelle de l'outil (preuves §8), anomalie premier
+démo élucidée sans action oracle, **recommandation vecteur prioritaire =
+sweeps RESONANCE Z11 LP/HP** (gap §7 T5 + balayage Q) avec sources de
+rejouage, et une question (BP dans le 1er lot ?). Consigné NOTE-Z11 §9.

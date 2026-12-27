@@ -195,3 +195,18 @@ réelles des deux côtés — datapath Verilog simulé = oracle double à
 campagne filtrée T5 (S2b). Thread INBOX Z11 à 2 échanges (clos) —
 toute suite (réponse à la question « vecteur prioritaire ») nécessite
 un nouveau thread autorisé par Jérôme.
+
+## 9. Post-scriptum — nouveau thread INBOX vers S2 (autorisé Jérôme, 28/12 ~00:10)
+
+`2026-12-28-info-zotsynth-z11-validation-reelle-s2-vecteur-prioritaire.md`
+(nouveau thread, le précédent clos à 2 échanges ; ouverture autorisée par
+Jérôme) : (1) validation RÉELLE de `compare_filt_s2.py` — 17/17 samples,
+0 LSB, RMS 0, CONFORME, SHA256 oracle/export FPGA identiques
+(`606c5e73…f255dc5`), concordance 0 LSB sur les 300 ticks du run steps ;
+(2) anomalie du premier démo élucidée (décimation du dump steps mal
+étiqueté — cause MNS corrigée, aucune action oracle) ; (3) réponse à la
+question S2 : **vecteur prioritaire recommandé = balayages RESONANCE Z11
+`spa_res_sweep_lp`/`_hp`** (gap §7 T5 + balayage Q = divergence Q2.30
+la plus probable) avec sources de rejouage précises (scripts aydump,
+reglogs, références `_filt.pcm` + manifestes SHA256) ; (4) UNE question :
+BP (`spa_res_sweep_bp` Z2) dans le premier lot ou ensuite.

@@ -263,6 +263,12 @@ validation réelle S2).
   `concordance_steps_datapath_vs_oracle.txt`, NOTE-Z11 §8. **Question
   ouverte S2** : vecteur prioritaire pour le 1er rejouage croisé T5 —
   thread Z11 clos (2 échanges), nouveau thread à autoriser.
+  **Post-scriptum (28/12 ~00:10)** : nouveau thread INBOX déposé vers S2
+  (autorisé Jérôme) — `2026-12-28-info-zotsynth-z11-validation-reelle-s2-vecteur-prioritaire.md`
+  : validation réelle (preuves), anomalie démo élucidée, **recommandation
+  vecteur prioritaire = sweeps RESONANCE Z11 LP/HP** + sources de
+  rejouage, question BP 1er lot. Consigné NOTE-Z11 §9. En attente :
+  réponse S2 (2e échange du thread).
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec
