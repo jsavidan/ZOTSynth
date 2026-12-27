@@ -1,0 +1,38 @@
+pilote_v2.asm : 560 octets assemblés (trace vérifiée sur ce listing)
+     17  call poll_status
+     41    poll_status: ld a,0x19 / out (c),a / in a,(c) / ret
+      7  and 0x01
+      7  jr z,loop_tx (non pris, RXRDY=1)
+     17  call rx_drain
+     17    rx_drain: call rx_read
+     41      rx_read: ld a,0x18 / out / in / ret
+      4    rx_drain: ld e,a
+     17    rx_drain: call rx_push
+     52      rx_push (non plein) : ld a,(rx_head) / inc a / and 0x3F / ld d,a / ld a,(rx_tail) / cp d / jr z non pris
+     52      rx_push: ld a,(rx_head) / ld h,0xF2 / ld l,a / ld a,e / ld (hl),a / ld a,d / ld (rx_head),a
+     48      rx_push: ld hl,(push_cnt) / inc hl / ld (push_cnt),hl / ret
+     17    rx_drain: call tx_push
+     52      tx_push (non plein) : ld a,(tx_head) / inc a / and 0x3F / ld d,a / ld a,(tx_tail) / cp d / jr z non pris
+     62      tx_push: ld a,(tx_head) / ld h,0xF3 / ld l,a / ld a,e / ld (hl),a / ld a,d / ld (tx_head),a / ret
+     10    rx_drain: ret
+     17  loop_tx: call poll_status
+     41    poll_status (corps)
+      7  and 0x02
+      7  jr nz,loop_cmd (non pris, TXBUSY=0)
+     17  call tx_try_pop
+     41    tx_try_pop (non vide) : ld a,(tx_head) / ld d,a / ld a,(tx_tail) / cp d / jr z non pris
+     63    tx_try_pop: ld h,0xF3 / ld l,a / ld a,(hl) / ld e,a / ld a,(tx_tail) / inc a / and 0x3F / ld (tx_tail),a / ld a,e
+     82    tx_try_pop: push af / ld a,0x18 / out (c),a / ld bc,0xBFFD / pop af / out (c),a / ld bc,0xFFFD / ret
+     17  loop_cmd: call cmd_apply
+     80    cmd_apply (non vide) : ld a,(cmd_head) / ld d,a / ld a,(cmd_tail) / cp d / jr z non pris / add a,a / ld h,0xF4 / ld l,a / ld a,(hl) / inc hl / ld e,(hl) / ld d,a
+     58    cmd_apply: ld a,(cmd_tail) / inc a / and 0x3F / ld (cmd_tail),a / ld a,d / call wr_reg
+     68      wr_reg: ld bc,0xFFFD / out (c),a / ld bc,0xBFFD / ld a,e / out (c),a / ld bc,0xFFFD / ret
+     10    cmd_apply: ret
+     12  jr loop
+  -----
+    981  TOTAL pire cas iteration
+
+Pire cas = 981 cycles = 280.3 µs à 3,5 MHz
+Budget spec T9b/ADR-T9 = 1120 cycles (320 µs)
+Critère spec : OK (marge 139 cycles, 12.4 %)
+Objectif de design NOTE-Z5 (560 cycles) : NON atteint — documenté en résultats

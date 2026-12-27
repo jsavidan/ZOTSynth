@@ -415,3 +415,73 @@ lancement après le build hardware s1-nc1) + clôture de session consignée
 
 **Échange INBOX** : note d'info déposée côté MNS (carte de dérive
 turbo + résultat UART turbo + références replay) pour S1b/S3.
+
+## Session Z5 — 27/12/2026 (branche `z5`) — pilote instrument v2 hybride (polling serré + ISR frame)
+
+**Arbitrage Jérôme (27/12)** : Option B actée — hybride polling serré
+(transport temps critique) + ISR frame 50 Hz IM 2 (fonctionnel lent),
+avec 4 précisions (séparation des rôles stricte ; contrat FIFO RAM
+défini avant code ; mesures T9b/T9c ; option C transmise à MNS sans
+implémentation). Question spec §3bis déposée dans l'INBOX MNS →
+**réponses actées** (commit MNS `8a0d091`) : arbitrage **A** (polling
+serré obligatoire en 0.1, pas de sortie INT, frame ULA = fonctionnel
+lent — architecture Z5 validée cohérente), arbitrage **B** (rév. B =
+FIFO 64 octets SANS INT), arbitrage **C** (§6ter : claim bit-identique
+sur le replay de traces ; formule Jérôme « le logiciel n'est pas
+agnostique du CPU, la chaîne si »). Spec amendée (MD5 `0517ba23…`),
+addendum `ADR-T9-latence-drain.md` (protocole T9 redéfini T9a-T9e).
+
+**NOTE préalable R1** : `resultats/z5/NOTE-Z5.md` (contrat FIFO +
+invariants F1-F4/B1 définis AVANT code, budget 1 120 cycles, grille
+T1-T8 pré-enregistrée).
+
+**Implémentation** :
+- Assembleur `scripts/z80asm.py` étendu : `im 0/1/2`, `ld i,a`,
+  `ld a,i`, `ld r,a`, `ld a,r`, `reti`, `retn`, `ld (nn),hl`,
+  `ld hl,(nn)`, **JR/DJNZ forward** (contrôle de portée en passe 2
+  seulement), **garde anti-collision label/equ** (a attrapé 2 vrais
+  bugs : routine `rx_ovf:` écrasant l'equ du contrat memdump, label
+  `loop_cmd` dupliqué). Tests : **113/113**.
+- `scripts/z5/pilote_v2.asm` (560 octets) : boucle serrée (poll $19 →
+  drain RX→RXFIFO 64 o + écho TXFIFO, application CMDFIFO) + ISR
+  IM 2 (vecteur 0xF0FF, parse running status, mapping Note On/Off).
+- `aydump.c` : clé script **`memdump <addr> <len> <fichier>`**
+  (multiple, drapeau — dump RAM binaire en fin de capture + sidecar
+  JSON avec sha256) — preuve FIFO mesurable.
+- **Amendement de design mesuré (§3 bis NOTE)** : l'ISR n'écrit plus
+  directement les registres — elle pousse des commandes (reg,val)
+  dans une **CMDFIFO RAM** ; la boucle, seule utilisatrice du bus,
+  les applique. Preuves des findings : fenêtres DI ⇒ interruptions
+  frame perdues (isr_cnt=0 mesuré) ; sans DI ⇒ hazard de latch
+  (tx_bytes=42≠43 mesuré). Après CMDFIFO : isr_cnt=2 ET tx_bytes=43
+  simultanément. Écart avec la prescription « fenêtres DI courtes »
+  (zéro fenêtre, strictement plus fort) **signalé pour veto Jérôme**.
+- 5 vecteurs `scripts/dumps-z5/` + runner `scripts/run_dumps_z5.sh` +
+  analyse `scripts/analyze_dumps_z5.py` + comptage
+  `scripts/count_loop_cycles_z5.py`.
+
+**Vérifications (grille T1-T8 + stress, NOTE-Z5 §8)** : analyse
+**36 contrôles, 0 échecs** ;
+- **T2 budget** : pire cas **981 cycles = 280,3 µs ≤ 1 120**
+  (critère spec T9b/ADR-T9 **OK**, marge 12,4 % ; objectif design
+  560 non atteint, documenté) ;
+- **T3 T9b** (40 octets @320 µs) : **rx_lost=0**, tx_bytes=43,
+  push=pop=40, isr_cnt=2, ovf tous nuls, page RXFIFO == flux RX dans
+  l'ordre (memdump), 38 mappings aux valeurs exactes, txlog 43 ×
+  320,000 µs ;
+- **T9e turbo 56 MHz** : résultats fonctionnels **identiques** ;
+- **T4 mapping** : W$11=3C, W$13=40, W$13=00 ; latences **13,79 /
+  11,06 ms** ≤ 20 ms + marge ;
+- **T5 running status** : 3C/40 puis 3E/41 sans status répété ;
+- **T6 ISR effective** : isr_cnt ≥ 1 sur les 5 vecteurs ;
+- **STRESS** (100 octets @320 µs/60 ms, mesure documentée) :
+  **rx_lost=22** pendant les passes ISR (buffer puce 1 octet),
+  FIFO RAM jamais en dépassement — **motive la FIFO 64 o rév. B** ;
+- **T7 rejouabilité** : double run, manifeste 38 payloads stable ;
+- **T1** : manifestes Z1-Z4 identiques à HEAD, make test vert
+  (158/58/78/238/113), ZEXALL byte-identique, build 0 warning.
+
+**Limites documentées** : marge budget 12,4 % (étroite ; code/pile
+hors mémoire contendue) ; pertes en saturation soutenue pendant les
+passes ISR (22/100 mesuré) ; parseur MIDI sous-ensemble documenté ;
+latence mapping en rafale saturée jusqu'à ~21-24 ms.

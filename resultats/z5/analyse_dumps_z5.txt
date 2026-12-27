@@ -1,0 +1,21 @@
+=== E. analyse (grille T1-T8) ===
+=== T2 : budget boucle (count_loop_cycles_z5.py) ===
+  pire cas = 981 cycles = 280,3 µs ≤ 1120 (critère spec OK, marge 12,4 %) — voir sortie du script de comptage
+
+=== T3 : z5_t9b_sature (T9b — drain dans le budget) ===
+
+=== T9e : z5_t9b_sature_turbo (même vecteur temporel à 56 MHz) ===
+
+=== T4 : z5_t9c_mapping (Note On/Off, latence) ===
+  latence Note On  = 13.79 ms (write à 20.79 ms, déclencheur à 7 ms)
+  latence Note Off = 11.06 ms (write à 21.06 ms, déclencheur à 10 ms)
+
+=== T5 : z5_t9d_running (running status) ===
+
+=== T6 : ISR effective (isr_cnt ≥ 1 partout) ===
+
+=== STRESS : z5_stress_soutenu (mesure documentée) ===
+  rx_bytes=100 rx_lost=22 tx_bytes=81 push=78 pop=78 isr_cnt=3 cmd=12/12 cmd_ovf=0
+
+---
+Total: 36 contrôles, 0 échecs

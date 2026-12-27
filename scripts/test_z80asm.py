@@ -15,6 +15,22 @@ CASES = [
     ("di", "F3"),
     ("ei", "FB"),
     ("halt", "76"),
+    # Z5 — ISR frame IM 2 (core z80.c : ED 46/56/5E, ED 47/4F/57/5F, ED 4D/45)
+    ("im 0", "ED 46"),
+    ("im 1", "ED 56"),
+    ("im 2", "ED 5E"),
+    ("ld i,a", "ED 47"),
+    ("ld r,a", "ED 4F"),
+    ("ld a,i", "ED 57"),
+    ("ld a,r", "ED 5F"),
+    ("reti", "ED 4D"),
+    ("retn", "ED 45"),
+    ("ld (0xF0FF),hl", "22 FF F0"),
+    ("ld hl,(0xF0FF)", "2A FF F0"),
+    # Z5 — références avant (JR forward) : contrôle de portée en passe 2
+    # org 0x8000 implicite : jr en 0x8000, cible en 0x8003 → offset +1
+    ("jr z,cible\nnop\ncible: nop", "28 01 00 00"),
+    ("jr cible\nnop\ncible: nop", "18 01 00 00"),
     ("ld bc,0x1234", "01 34 12"),
     ("ld de,$ABCD", "11 CD AB"),
     ("ld hl,0x8000", "21 00 80"),

@@ -1,6 +1,6 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~16:00 (session Z4, terminée).
+Dernière mise à jour : 27/12/2026 ~16:45 (session Z5, terminée).
 
 ## État vrai
 
@@ -94,18 +94,37 @@ Dernière mise à jour : 27/12/2026 ~16:00 (session Z4, terminée).
   `analyze_turbo_z4.py`, `dumps-z4-replay/` (27 scripts). Note d'info
   INBOX déposée côté MNS (S1b/S3).
 
-## Prochain jalon (Z5 — à arbitrer avec Jérôme)
+- **Z5 FAIT** (branche `z5`, poussée) : pilote instrument v2 —
+  **hybride polling serré (transport + application bus) + ISR frame
+  50 Hz IM 2 (parse running status + décision mapping)**, arbitrage
+  Jérôme Option B. **Amendement de design mesuré (§3 bis NOTE-Z5)** :
+  CMDFIFO RAM — l'ISR ne touche plus au bus (fenêtres DI ⇒ interruptions
+  frame perdues, isr_cnt=0 mesuré ; sans DI ⇒ hazard de latch,
+  tx_bytes=42≠43 mesuré ; après CMDFIFO : isr_cnt=2 ET tx_bytes=43
+  simultanés) — écart « zéro fenêtre DI » vs prescription signalé pour
+  veto. Assembleur étendu (im/ld i,a/reti/ld (nn),hl/JR forward/garde
+  anti-collision) **113/113** ; clé `memdump` aydump (preuve FIFO) ;
+  pilote `scripts/z5/pilote_v2.asm` (560 o). Résultats (NOTE-Z5 §8,
+  analyse **36 contrôles / 0 échec**) : **T9b rx_lost=0** à 40 octets
+  @320 µs (tx_bytes=43, RXFIFO==flux dans l'ordre, 38 mappings exacts,
+  TX 320,000 µs) ; **budget pire cas 981 cycles = 280,3 µs ≤ 1 120**
+  (marge 12,4 %, objectif design 560 non atteint documenté) ; turbo
+  56 MHz fonctionnellement identique ; mapping Note On/Off latences
+  13,79/11,06 ms ; running status OK ; **stress saturé : rx_lost=22**
+  pendant les passes ISR (buffer puce 1 octet, FIFO RAM intactes) —
+  motive la FIFO 64 o rév. B. make test vert (158/58/78/238/113),
+  ZEXALL byte-identique, rejouabilité prouvée (38 payloads). Preuves :
+  `resultats/z5/` (NOTE-Z5.md, dumps/ 5 vecteurs + memdumps, analyse,
+  compte_cycles_boucle.txt, zexall-z5.log). Fil INBOX clos (2 échanges).
 
-Candidats :
-- **Pilote instrument v2 IRQ** : drain RX en interruption (constat Z3 :
-  le polling-echo séquentiel perd 2 octets à 31250 bauds à 3,5 MHz ;
-  Z4 a montré qu'en turbo 56 MHz il tient — rx_lost 2→0 — mais le
-  cible reste le 3,5 MHz nominal) ;
+## Prochain jalon (Z6 — candidats, à arbitrer)
+
 - **T10 mux MIDI_OUT** quand le drapeau « $18/$19 touché depuis
   reset » sera acté côté MNS en S3 (différé par arbitrage 27/12) ;
 - **Support diagnostic des écarts sim T1-T3 côté MNS** (S1b lance sa
   sim après le build hardware s1-nc1 ; l'oracle fournit traces stim +
-  replay validés Z4).
+  replay validés Z4 — S1b a accusé réception et validé le replay
+  27/27 le 27/12).
 
 Points transmis à MNS/S2-S3 : finding Z2 « cohérence de phase des 3
 canaux TON » (le vecteur T7 oracle utilise l'enveloppe partagée
@@ -147,17 +166,45 @@ oracle prêts pour les comparaisons FPGA.
   lecture ; ID=$89, REV=$01 ; hors carte lu=0/écrit ignoré ; $18/$19
   UART idle en Z2 (transport Z3) ; VOLUME gain v/64 post-filtre ; CLIP
   par checkpoints double vs rails Q2.30 ±4, pas de clamp.
+- **Z5 (27/12/2026, arbitrage Jérôme Option B)** : pilote instrument
+  v2 = hybride **polling serré** (transport temps critique, budget
+  pire cas < 1 120 cycles à 3,5 MHz) + **ISR frame 50 Hz IM 2**
+  (fonctionnel lent : running status, mapping Note On/Off) ; contrat
+  FIFO RAM à invariants défini avant code (NOTE-Z5 §3) ; fenêtres DI
+  courtes explicites autour des transactions bus partagées (latch AY)
+  ; l'ISR ne produit pas de TX en v2 ; ei obligatoire avant reti.
+- **Arbitrages MNS actés (27/12/2026, réponses INBOX à nos dépôts
+  Z4/Z5, commit MNS `8a0d091`)** :
+  - **A** : spec §3bis + addendum `ADR-T9-latence-drain.md` —
+    **polling serré obligatoire en 0.1** (itération pire cas < 1 120
+    cycles à 3,5 MHz) ; **pas de sortie INT** en 0.1 ; frame ULA
+    50 Hz réservée au fonctionnel lent. Architecture Z5 validée
+    cohérente. Protocole T9 redéfini (T9a-T9e, comportement buffer
+    face à latences de drain contrôlées).
+  - **B** : rév. B = **FIFO 64 octets SANS sortie INT** (INT déjà
+    câblée à l'ULA sur Spectrum ; étude séparée éventuelle hors
+    rév. B) — **ne pas implémenter d'INT côté oracle pour l'instant**.
+  - **C** : spec §6ter précisée — la claim « bit-identique
+    3,5↔56 MHz » porte sur le **replay des mêmes traces temporelles**
+    (27/27 Z4) ; la ré-exécution de programmes Z80 overclockés
+    produit légitimement des dérives (carte Z4 citée en référence
+    normative). Formule Jérôme : « le logiciel n'est pas agnostique
+    du CPU, la chaîne si ».
+  - Spec amendée : MD5 `0517ba23…` (était `50b590c1…`), consigné
+    côté MNS dans AGENTS.md/STATUS.md ; RISQUES.md R-9 réécrit.
 
 ## Décisions en attente / arbitrages
 
-- **Précision spec §6** (distinction analogique/fonctionnel) annoncée par
-  Jérôme : pas encore propagée dans `/Volumes/Fichiers 2/MNS/specs/`
-  (MD5 inchangé `50b590c1…`) — re-consigner le MD5 dans
-  `resultats/z1/NOTE-Z1.md` §6 quand faite.
+- **Précision spec §6 / §3bis / §6ter** : propagée côté MNS le 27/12
+  (spec amendée, MD5 `0517ba23…`, arbitrages A/B/C ci-dessus). Reste
+  côté ZOTSynth : re-consigner le nouveau MD5 dans
+  `resultats/z1/NOTE-Z1.md` §6 (action planifiée, reportée après Z5).
 - **S2 (côté MNS)** : grille de tolérance chiffrée (max abs / RMS rel.)
   pour la comparaison filtrée oracle/FPGA — NOTE S2 (R1/R11) avant le
   premier build filtré.
-- **Z5** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
+- **INT puce SPA** : étude séparée côté MNS, hors rév. B (arbitrage B) —
+  ne rien implémenter côté oracle tant que la spec ne l'acte pas.
+- **Z6** : objet du prochain jalon à arbitrer avec Jérôme (candidats en
   « Prochain jalon » ci-dessus).
 - **CoreMIDI** : plus tard ou jamais (Z3 = fichiers seulement).
 - **SSH GitHub** : enregistrer une clé pour rétablir le push SSH.
@@ -192,3 +239,11 @@ oracle prêts pour les comparaisons FPGA.
   116/116, `zexall-z4.log`). Runners : `scripts/run_turbo_z4.sh`,
   `scripts/gen_replay_scripts_z4.py`, `scripts/analyze_turbo_z4.py`,
   scripts replay générés `scripts/dumps-z4-replay/` (27).
+- Preuves Z5 : `resultats/z5/` (NOTE-Z5.md §3 contrat FIFO + §3 bis
+  amendement CMDFIFO + §8 résultats, `dumps/` 5 vecteurs + memdumps
+  compteurs/RXFIFO/CMDFIFO, `analyse_dumps_z5.txt` 36/36,
+  `compte_cycles_boucle.txt` 981 cycles, `zexall-z5.log`). Scripts :
+  `scripts/z5/pilote_v2.asm`, `scripts/gen_dump_scripts_z5.py`,
+  `scripts/run_dumps_z5.sh`, `scripts/analyze_dumps_z5.py`,
+  `scripts/count_loop_cycles_z5.py`, `scripts/dumps-z5/` (5 scripts
+  + rx/). Clé aydump `memdump <addr> <len> <fichier>`.

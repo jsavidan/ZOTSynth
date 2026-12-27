@@ -93,6 +93,21 @@ typedef struct {
     int present;          /* au moins une clé UART présente */
 } UartCfg;
 
+/* Memdump (Z5) : clés script « memdump <addr> <len> <fichier> » — dump
+ * RAM binaire en fin de capture (preuve FIFO du pilote v2 : indices,
+ * compteurs push/pop, ovf_cnt, isr_cnt). Plusieurs clés autorisées.
+ * Sans clé : comportement inchangé (drapeau). */
+#define MAX_MEMDUMPS 8
+typedef struct {
+    uint32_t addr;
+    uint32_t len;
+    char file[256];
+} MemDump;
+typedef struct {
+    MemDump d[MAX_MEMDUMPS];
+    int count;
+} MemDumpCfg;
+
 /* Callback TX (Z3) : écrit l'octet dans le fichier TX (octets bruts) et
  * une ligne dans le txlog CSV (sample,octet,t_debut_us,t_fin_us) — preuve
  * T8 du timing 31250 bauds / trame 10 bits. */
@@ -135,7 +150,7 @@ static int parse_script(const char *path, char *name, size_t namesz,
                         double *duration_ms, double *fa, double *fs,
                         char *desc, size_t descsz, int *spa,
                         UartCfg *uart, int *stim, double *cpu_hz,
-                        char *replay, size_t replaysz) {
+                        char *replay, size_t replaysz, MemDumpCfg *md) {
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "aydump: cannot open %s\n", path); return -1; }
     /* Ligne large : les programmes déroulés (ex. tone_sweep) produisent des
@@ -148,6 +163,7 @@ static int parse_script(const char *path, char *name, size_t namesz,
     uart->rxgap_us = 320.0;   /* cadence MIDI réelle 31250 bauds */
     *stim = 0;
     *cpu_hz = 3500000.0;      /* défaut nominal (Z4) */
+    md->count = 0;            /* memdumps (Z5) */
     replay[0] = '\0';
     while (fgets(line, sizeof(line), f)) {
         size_t linelen = strlen(line);
@@ -212,6 +228,34 @@ static int parse_script(const char *path, char *name, size_t namesz,
             *cpu_hz = strtod(val, NULL);
         } else if (strcmp(key, "replay") == 0) {
             snprintf(replay, replaysz, "%s", val);
+        } else if (strcmp(key, "memdump") == 0) {
+            /* memdump <addr> <len> <fichier> (Z5, preuve FIFO RAM) */
+            if (md->count >= MAX_MEMDUMPS) {
+                fprintf(stderr, "aydump: trop de clés memdump (max %d)\n",
+                        MAX_MEMDUMPS);
+                fclose(f);
+                return -1;
+            }
+            char *tok = strtok(val, " \t");
+            if (!tok) { fprintf(stderr, "aydump: memdump: addr requis\n");
+                        fclose(f); return -1; }
+            uint32_t addr = (uint32_t)strtoul(tok, NULL, 0);
+            tok = strtok(NULL, " \t");
+            if (!tok) { fprintf(stderr, "aydump: memdump: len requis\n");
+                        fclose(f); return -1; }
+            uint32_t len = (uint32_t)strtoul(tok, NULL, 0);
+            tok = strtok(NULL, " \t");
+            if (!tok) { fprintf(stderr, "aydump: memdump: fichier requis\n");
+                        fclose(f); return -1; }
+            if (len == 0 || addr < 0x4000 || addr + len > 0x10000) {
+                fprintf(stderr, "aydump: memdump hors RAM 48K\n");
+                fclose(f);
+                return -1;
+            }
+            MemDump *d = &md->d[md->count++];
+            d->addr = addr;
+            d->len = len;
+            snprintf(d->file, sizeof(d->file), "%s", tok);
         }
     }
     fclose(f);
@@ -260,9 +304,10 @@ int main(int argc, char **argv) {
     double cpu_hz = 3500000.0;
     char replay[1024] = "";
     UartCfg uart;
+    MemDumpCfg mdc;
     if (parse_script(script_path, name, sizeof(name), &load_addr, hex, &hexlen,
                      &duration_ms, &fa, &fs, desc, sizeof(desc), &spa,
-                     &uart, &stim, &cpu_hz, replay, sizeof(replay)) != 0)
+                     &uart, &stim, &cpu_hz, replay, sizeof(replay), &mdc) != 0)
         return 1;
     if (getenv("ZOTSYNTH_STIM") && atoi(getenv("ZOTSYNTH_STIM")))
         stim = 1;   /* forçage environnement (replays traces T1-T3) */
@@ -455,6 +500,23 @@ int main(int argc, char **argv) {
     if (txctx.txlog) fclose(txctx.txlog);
     if (g_stim) { fclose(g_stim); g_stim = NULL; }
 
+    /* Memdumps RAM (Z5) : preuve FIFO du pilote v2 (indices, compteurs
+     * push/pop, ovf_cnt, isr_cnt). Exécutés après la capture, état final. */
+    char md_shas[MAX_MEMDUMPS][65];
+    for (int i = 0; i < mdc.count; i++) {
+        char md_path[1024];
+        snprintf(md_path, sizeof(md_path), "%s/%s", outdir, mdc.d[i].file);
+        FILE *mf = fopen(md_path, "wb");
+        if (!mf) {
+            fprintf(stderr, "aydump: cannot write %s\n", md_path);
+            return 1;
+        }
+        /* zx.memory[0] = adresse 0x4000 (48K) ; bornes validées au parsing */
+        fwrite(&zx.memory[mdc.d[i].addr - 0x4000], 1, mdc.d[i].len, mf);
+        fclose(mf);
+        sha256_file(md_path, md_shas[i]);
+    }
+
     char pcm_sha[65], script_sha[65], reglog_sha[65] = "";
     sha256_file(pcm_path, pcm_sha);
     sha256_file(script_path, script_sha);
@@ -541,6 +603,15 @@ int main(int argc, char **argv) {
         fprintf(f, "  \"txlog_sha256\": \"%s\",\n", txlog_sha);
     } else {
         fprintf(f, "  \"uart\": false,\n");
+    }
+    if (mdc.count > 0) {
+        fprintf(f, "  \"memdumps\": [\n");
+        for (int i = 0; i < mdc.count; i++) {
+            fprintf(f, "    {\"file\": \"%s\", \"addr\": \"0x%04X\", \"len\": %u, \"sha256\": \"%s\"}%s\n",
+                    mdc.d[i].file, mdc.d[i].addr, mdc.d[i].len, md_shas[i],
+                    i + 1 < mdc.count ? "," : "");
+        }
+        fprintf(f, "  ],\n");
     }
     fprintf(f, "  \"generator\": \"aydump (ZOTSynth %s)\",\n",
             uart.present ? "Z3" : (spa ? "Z2" : "Z1"));

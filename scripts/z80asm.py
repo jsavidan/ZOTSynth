@@ -119,6 +119,15 @@ class Assembler:
         self.errors = []
         self.strict = True
 
+    def define_label(self, name, value):
+        """Définit un label/equ. Erreur si le nom existe déjà (collision
+        label ↔ equ détectée en Z5 : une routine rx_ovf: écrasait
+        l'equ rx_ovf du contrat memdump)."""
+        key = name.lower()
+        if key in self.labels:
+            raise AsmError(f"label/equ redéfini : {name}")
+        self.labels[key] = value
+
     def parse_line(self, raw, pass1, pc, out, listing):
         """Retourne le nouveau pc. out/listing remplis en passe 2."""
         line = raw.split(';')[0].rstrip()
@@ -135,8 +144,8 @@ class Assembler:
             m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)\s+equ\s+(.*)$', rest, re.I)
             if m:
                 if pass1:
-                    self.labels[m.group(1).lower()] = \
-                        eval_expr(m.group(2), self.labels, strict=False)
+                    self.define_label(m.group(1), 
+                        eval_expr(m.group(2), self.labels, strict=False))
                 return pc
             # label sans deux-points : 1er token hors mnémoniques/directives
             m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$', rest)
@@ -144,7 +153,7 @@ class Assembler:
                     m.group(1).lower() not in ('org', 'db', 'defb', 'end', 'equ'):
                 label, rest = m.group(1), m.group(2)
         if label and pass1:
-            self.labels[label.lower()] = pc
+            self.define_label(label, pc)
         rest = rest.strip()
         if not rest:
             return pc
@@ -198,10 +207,39 @@ class Assembler:
             raise AsmError("opérande inattendu")
         return [byte]
 
+    def h_none2(self, ops, pc, b1, b2):
+        if ops:
+            raise AsmError("opérande inattendu")
+        return [b1, b2]
+
+    def h_im(self, ops, pc):
+        """im 0/1/2 → ED 46/56/5E (Z5 : ISR frame IM 2)."""
+        if len(ops) != 1:
+            raise AsmError("im attend 1 opérande (0/1/2)")
+        v = self.expr(ops[0])
+        modes = {0: 0x46, 1: 0x56, 2: 0x5E}
+        if v not in modes:
+            raise AsmError(f"im {v} invalide (0/1/2)")
+        return [0xED, modes[v]]
+
     def h_ld(self, ops, pc):
         if len(ops) != 2:
             raise AsmError("ld attend 2 opérandes")
         d, s = ops[0].lower(), ops[1].lower()
+        # formes spéciales (Z5, ISR IM 2) : ld i,a / ld r,a / ld a,i / ld a,r
+        if d in ('i', 'r') and s == 'a':
+            return [0xED, 0x47 if d == 'i' else 0x4F]
+        if d == 'a' and s in ('i', 'r'):
+            return [0xED, 0x57 if s == 'i' else 0x5F]
+        # ld (nn),hl (0x22) / ld hl,(nn) (0x2A)
+        if d.startswith('(') and d not in REG8 and \
+                d not in ('(bc)', '(de)') and s == 'hl':
+            v = self.expr(d[1:-1])
+            return [0x22, v & 0xFF, (v >> 8) & 0xFF]
+        if d == 'hl' and s.startswith('(') and \
+                s not in ('(bc)', '(de)', '(hl)', '(sp)'):
+            v = self.expr(s[1:-1])
+            return [0x2A, v & 0xFF, (v >> 8) & 0xFF]
         # ld rr,nn (destination 16 bits → immédiat 16 bits)
         if d in REG16:
             v = self.expr(ops[1])
@@ -270,12 +308,16 @@ class Assembler:
     def h_jr(self, ops, pc):
         if len(ops) == 1:
             off = self.expr(ops[0]) - (pc + 2)
+            if self.strict and not -128 <= off <= 127:
+                raise AsmError(f"JR hors portée ({off})")
             return [0x18, off & 0xFF]
         cond = ops[0].lower()
         if cond not in ('nz', 'z', 'nc', 'c'):
             raise AsmError(f"condition JR inconnue : {cond}")
         off = self.expr(ops[1]) - (pc + 2)
-        if not -128 <= off <= 127:
+        # contrôle de portée en passe 2 seulement : en passe 1 les
+        # références avant valent 0 (placeholder) → offset factice.
+        if self.strict and not -128 <= off <= 127:
             raise AsmError(f"JR hors portée ({off})")
         return [0x20 | (COND[cond] << 3), off & 0xFF]
 
@@ -309,7 +351,7 @@ class Assembler:
 
     def h_djnz(self, ops, pc):
         off = self.expr(ops[0]) - (pc + 2)
-        if not -128 <= off <= 127:
+        if self.strict and not -128 <= off <= 127:
             raise AsmError(f"DJNZ hors portée ({off})")
         return [0x10, off & 0xFF]
 
@@ -386,6 +428,9 @@ def _mk_pushpop(base):
 MNEMONICS = {
     'nop': _mk_none(0x00), 'di': _mk_none(0xF3), 'ei': _mk_none(0xFB),
     'halt': _mk_none(0x76),
+    'im': Assembler.h_im,                       # Z5 : im 0/1/2 → ED 46/56/5E
+    'reti': lambda self, ops, pc: self.h_none2(ops, pc, 0xED, 0x4D),
+    'retn': lambda self, ops, pc: self.h_none2(ops, pc, 0xED, 0x45),
     'ld': Assembler.h_ld,
     'inc': None, 'dec': None,  # remplacés ci-dessous (forme 8/16 selon opérande)
     'add': _mk_alu(0x80, 0xC6), 'sub': _mk_alu(0x90, 0xD6),
