@@ -101,8 +101,8 @@ Dernière mise à jour : 27/12/2026 ~16:45 (session Z5, terminée).
   CMDFIFO RAM — l'ISR ne touche plus au bus (fenêtres DI ⇒ interruptions
   frame perdues, isr_cnt=0 mesuré ; sans DI ⇒ hazard de latch,
   tx_bytes=42≠43 mesuré ; après CMDFIFO : isr_cnt=2 ET tx_bytes=43
-  simultanés) — écart « zéro fenêtre DI » vs prescription signalé pour
-  veto. Assembleur étendu (im/ld i,a/reti/ld (nn),hl/JR forward/garde
+  simultanés) — écart « zéro fenêtre DI » vs prescription **validé par Jérôme
+  27/12** (preuves isr_cnt=2 + tx_bytes=43 simultanés). Assembleur étendu (im/ld i,a/reti/ld (nn),hl/JR forward/garde
   anti-collision) **113/113** ; clé `memdump` aydump (preuve FIFO) ;
   pilote `scripts/z5/pilote_v2.asm` (560 o). Résultats (NOTE-Z5 §8,
   analyse **36 contrôles / 0 échec**) : **T9b rx_lost=0** à 40 octets

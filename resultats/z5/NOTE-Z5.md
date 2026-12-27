@@ -267,14 +267,25 @@ incompatibles**, puis corrigée par le mécanisme CMDFIFO. Preuves :
   mesuré sur tous les vecteurs : **isr_cnt=2 (ou 3) ET tx_bytes exact**
   simultanément (ex. z5_t9b_sature : isr_cnt=2, tx_bytes=43, 38
   commandes poussées et consommées, cmd_ovf=0).
-- **Écart avec la prescription d'arbitrage, signalé pour veto** :
-  l'arbitrage prévoyait « fenêtres DI courtes et explicites autour des
-  accès partagés ». Le design retenu n'en a **aucune** (strictement
-  plus fort) : la séparation des rôles est préservée (ISR = parse +
-  décision de mapping ; boucle = transport + application bus), mais
-  l'écriture bus physique est différée à la boucle dans le même
-  ordre de grandeur de latence (~1 itération ≈ 50-250 µs). À valider
-  par Jérôme en revue de session.
+- **Écart avec la prescription d'arbitrage — VALIDÉ par Jérôme le
+  27/12/2026** : l'arbitrage initial prévoyait « fenêtres DI courtes
+  et explicites autour des accès partagés ». La mesure a montré que
+  « courtes » ne suffit pas (une fenêtre DI perd déjà des INT frame
+  en saturation : iff1=0, le core abandonne) et que l'absence de DI
+  casse l'atomicité du couple select/donnée du protocole AY
+  (42≠43 mesuré) — **le protocole d'écriture registre AY n'est PAS
+  atomique, et l'atomicité ne peut pas venir du masquage
+  d'interruption sans sacrifier l'INT frame**. La CMDFIFO résout le
+  problème à la racine : un seul propriétaire du bus (la boucle),
+  l'ISR ne fait que décider et empiler (reg,val) ; zéro fenêtre DI,
+  séparation des rôles préservée, latence d'écriture +1 itération
+  négligeable à l'échelle de la frame (20 ms). **Preuves actées :
+  isr_cnt=2 et tx_bytes=43 simultanés sur tous les vecteurs**
+  (z5_t9b_sature : isr_cnt=2, tx_bytes=43, 38 cmds poussées et
+  consommées ; z5_t9c_mapping : isr_cnt=2, tx_bytes=9 ; turbo :
+  identiques). Validation Jérôme : « la CMDFIFO RAM est la bonne
+  résolution, strictement plus forte que la prescription initiale ».
+  Le delta canon suivra au prochain sync.
 - **Carte RAM amendée** (voir §3) : ajout CMDFIFO en 0xF400-0xF47F,
   indices 0xF480-0xF482 ; mp_vel en 0xF14F.
 

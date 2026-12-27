@@ -455,7 +455,11 @@ T1-T8 pré-enregistrée).
   frame perdues (isr_cnt=0 mesuré) ; sans DI ⇒ hazard de latch
   (tx_bytes=42≠43 mesuré). Après CMDFIFO : isr_cnt=2 ET tx_bytes=43
   simultanément. Écart avec la prescription « fenêtres DI courtes »
-  (zéro fenêtre, strictement plus fort) **signalé pour veto Jérôme**.
+  (zéro fenêtre, strictement plus fort) **VALIDÉ par Jérôme le
+  27/12/2026** (preuves : isr_cnt=2 et tx_bytes=43 simultanés sur
+  tous les vecteurs ; « le protocole AY n'est pas atomique et
+  l'atomicité ne peut pas venir du masquage d'interruption sans
+  sacrifier l'INT frame »).
 - 5 vecteurs `scripts/dumps-z5/` + runner `scripts/run_dumps_z5.sh` +
   analyse `scripts/analyze_dumps_z5.py` + comptage
   `scripts/count_loop_cycles_z5.py`.
