@@ -286,6 +286,22 @@ validation réelle S2).
   perturbation +3 LSB → 5040 AUTRE, alerte). Consigné NOTE-Z11 §11.
   Commande à réception des exports : `python3 scripts/z11/batch_compare_t5.py
   --out resultats/z11/rejouage-t5/batch_compare_t5.txt`
+- **Z12 FAIT** (branche `z12`, poussée, dérogation Jérôme 1 h 28/12) :
+  support S2 rejouage T5 — dumps du **mix AY par tick à 1,75 MHz**
+  (demande INBOX S2 `2026-12-27-demande-stimulus-t5-xin-par-tick.md`).
+  Hook `on_tick` fin de `ay_step_tick` + `tick_count` (ay.h/ay.c),
+  drapeau `ZOTSYNTH_MIXDUMP` (aydump) → `_xin.pcm` u16le 1 valeur/tick
+  (1 837 502 ticks) + sidecar `_xin.json` (conventions de phase,
+  `spa_writes` à tick d'effet exact, SHA256). Défaut bit-identique
+  prouvé : références 9/9 payloads identiques sans/avec drapeau, ZEXALL
+  byte-identique z11, make test vert. Grille PASS
+  (`resultats/z12/verification_z12.txt`) ; décimation xin→brut : 5
+  écarts/2101 frontières exactes tous expliqués (réf = xin[k-1], ≤1 tick
+  AY, PHASE-DECIM). **Correction S2** : 1ʳᵉ colonne .reglog =
+  sample_count 48 kHz, pas le tick AY. Livrables `resultats/z12/dumps/`
+  + runner `scripts/z12/run_dumps_z12.sh`. Commit code `a604490`.
+  Réponse INBOX déposée (dérogation). En attente : exports FPGA T5 de
+  S2 → `scripts/z11/batch_compare_t5.py`.
 - **Arbitrage Jérôme acté (27/12 18:45, réponse S1b au thread INBOX
   Z7)** : option (a) ACTÉE — conformité = bit-identique sur les
   plateaux + écarts qualifiés bornés aux transitions (propagé spec

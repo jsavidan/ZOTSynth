@@ -905,3 +905,33 @@ discriminants pré-enregistrés PASS (a: 3/3 conforme 0 LSB ; b:
 perturbation +3 LSB → 5040 AUTRE, alerte exit 1) — preuve
 `resultats/z11/batch_compare_t5_self_test.txt`. Prêt à l'emploi dès
 réception des 3 exports FPGA S2. Consigné NOTE-Z11 §11.
+
+# Session Z12 — Support S2 rejouage T5 : dumps du mix AY (x_in) par tick à 1,75 MHz (28/12/2026, dérogation Jérôme 1 h)
+
+**Demande** : thread INBOX MNS/S2 `2026-12-27-demande-stimulus-t5-xin-par-tick.md` —
+pour rejouer `spa_res_sweep_{lp,bp,hp}` dans le datapath (filtre à 1,75 MHz),
+S2 a besoin du mix AY **par tick** (le .pcm brut décimé 48 kHz perd
+l'information inter-samples) + conventions de phase + format au choix oracle.
+
+**Livré** (branche `z12`, NOTE pré-enregistrée R1/R11 avant implémentation) :
+- hook `on_tick` en fin de `ay_step_tick` + compteur `tick_count` (ay.h/ay.c),
+  drapeau `ZOTSYNTH_MIXDUMP` dans aydump → dump **u16le une valeur par tick**
+  (mix post-update = entrée x exacte du pas de filtre k) + sidecar `_xin.json`
+  (conventions de phase, `spa_writes` à **tick d'effet exact**, SHA256).
+  Défaut strictement inchangé.
+- 3 livrables `resultats/z12/dumps/spa_res_sweep_{lp,bp,hp}_xin.pcm`
+  (1 837 502 ticks chacun) + sidecars + manifeste SHA256 ; runner
+  `scripts/z12/run_dumps_z12.sh`.
+- **Grille PASS** (`resultats/z12/verification_z12.txt`) : références
+  byte-identiques sans/avec drapeau (9/9 payloads × 3 vecteurs) ; ZEXALL
+  byte-identique z11 ; make test vert ; rejouabilité double run ; décimation
+  xin→brut : 5 écarts sur 2101 frontières exactes, tous mesurés/expliqués
+  (réf = xin[k-1], artefact flottant ≤ 1 tick AY, classe PHASE-DECIM) ;
+  spa_writes croissants, 16 écritures $12 espacées de 108 529 ticks.
+- **Correction transmise à S2** : la 1ʳᵉ colonne du .reglog = sample_count
+  48 kHz, PAS le tick AY (facteur 875/24) — ticks d'effet exacts dans les
+  sidecars xin.
+
+**Preuves** : `resultats/z12/` (NOTE-Z12.md, verification_z12.txt,
+zexall-z12.log, dumps/), `scripts/z12/` (verify_z12.py, run_dumps_z12.sh).
+Commit code `a604490`. Réponse INBOX déposée sur le thread S2 (dérogation).

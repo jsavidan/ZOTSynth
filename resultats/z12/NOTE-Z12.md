@@ -82,4 +82,49 @@ l'oracle par S2) : 1 837 500 ticks ≈ 3,7 Mo/vecteur vs ~20 Mo en texte.
 références Z2/Z11, tout changement de comportement par défaut, touche à
 la VM MNS.
 
-## 3. Résultats (à remplir après exécution)
+## 3. Résultats (28/12 ~19:35, exécution de la grille)
+
+**Implémentation** : callback `on_tick` en fin de `ay_step_tick` (après
+mise à jour AY et après `spa_filter_tick`) + compteur `tick_count`
+(ay.h/ay.c) ; drapeau `ZOTSYNTH_MIXDUMP=<chemin>` dans aydump → dump
+u16le une valeur par tick + sidecar `<name>_xin.json` (conventions de
+phase, `spa_writes` avec tick d'effet exact = `tick_count` à l'écriture,
+SHA256 payload). `on_reg_ctx = AY*` (handler inchangé sans mixdump).
+Aucun changement de comportement par défaut.
+
+**Grille — VERDICT GLOBAL : PASS** (`resultats/z12/verification_z12.txt`,
+script `scripts/z12/verify_z12.py`) :
+- **D1** sans drapeau : re-run des 3 scripts → `.pcm`/`_filt.pcm`/
+  `.reglog` SHA256 **identiques** aux sidecars de référence (9/9
+  payloads) ; ZEXALL **byte-identique** au log z11 (`8a3ef15f…a46d`,
+  ligne `EXIT=0` de capture reproduite) ; `make test` vert
+  (158/58/78/238/113, mêmes comptes qu'en Z11).
+- **D2** avec drapeau : les mêmes 9 payloads restent **byte-identiques**
+  aux références — le hook ne perturbe pas le calcul.
+- **D3** décimation xin → brut : 50401 samples comparés par vecteur ;
+  **5 écarts sur 2101 frontières exactes** (j multiple de 24 → t_j =
+  k/fA pile), **tous mesurés et expliqués** : à ces 5 points la
+  référence vaut `xin[k-1]` (l'accumulation flottante de la boucle
+  d'événements oracle a émis le sample avant le tick) — écart ≤ 1 tick
+  AY, couvert par la classe PHASE-DECIM. Partout ailleurs : identique.
+- **D4** sidecars xin complets : ticks = **1 837 502** par vecteur,
+  SHA256 payload vérifié, conventions de phase rédigées.
+- **D5** `spa_writes` : 18 entrées par vecteur (init $10/$11/$12 puis
+  $12 = 00..0F), ticks d'effet **strictement croissants** ; CONFIG $10 =
+  00/02/04 selon LP/BP/HP (effet tick 141) ; 16 écritures $12 espacées
+  de **108 529 ticks** (62,02 ms ✓ ≈ 108 500 pré-enregistré).
+- **D6** rejouabilité : double run → SHA256 xin identiques
+  (`2268f92a…f02e9` pour les 3 vecteurs — le mix AY est indépendant du
+  mode de filtre, seul le sidecar diffère par le CONFIG).
+- **D7** manifeste `resultats/z12/dumps/SHA256SUMS.txt` sur les 3
+  payloads `_xin.pcm` uniquement.
+
+**Livrables** (`resultats/z12/dumps/`, runner rejouable
+`scripts/z12/run_dumps_z12.sh`) : `spa_res_sweep_{lp,bp,hp}_xin.pcm`
+(u16le, 1 837 502 ticks, 3 675 004 octets chacun) + `_xin.json`
+(sidecar) + `SHA256SUMS.txt`. Branche `z12`, commit code `a604490`.
+
+**Point d'attention transmis à S2** : la 1ʳᵉ colonne du `.reglog`
+existant est `ay->sample_count` (échantillons 48 kHz émis), **pas** le
+tick AY 1,75 MHz (facteur 875/24 ≈ 36,458) — les ticks d'effet exacts
+sont dans `spa_writes[].tick_effect` des sidecars xin.
