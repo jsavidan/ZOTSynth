@@ -1,21 +1,20 @@
 # STATUS.md — ZOTSynth (ancre de contexte)
 
-Dernière mise à jour : 27/12/2026 ~14:25 (session Z0, clôturée).
+Dernière mise à jour : 27/12/2026 (ouverture Z1).
 
 ## État vrai
 
-- **Z0 FAIT** (branche `z0`) : fork cloné dans
-  `/Volumes/Fichiers 2/ZOTSynth` (racine = le fork), build macOS M1 OK
-  (6 binaires, 0 warning), tests unitaires OK (Z80 158/158, Spectrum 58
-  assertions, CP/M 78/78), **ZEXALL 67/67 groupes OK** (50 s, EXIT=0,
-  log archivé `resultats/z0/zexall-z0.log`, SHA256
-  `8a3ef15f6b425d637a304abd1b8a8c25b1fddef337beea26c760e41d77d3a46d`).
-- **Commit amont figé** : `1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3`
-  (branche `main` d'antirez/ZOT, cloné le 27/12/2026). La branche `main`
-  locale reste sur ce commit.
-- **Aucune modification du code ZOT à ce jour.** Fichiers ajoutés :
-  pilotage (`AGENTS.md`, `STATUS.md`, `avancement.md`), `.gitignore`
-  complété (binaires CP/M), `resultats/z0/` (preuve ZEXALL).
+- **Z0 FAIT** (branche `z0`, poussée) : fork cloné, build M1 OK, tests
+  unitaires OK, ZEXALL 67/67. Commit amont figé `1cb85ab`.
+- **Z1 EN COURS** (branche `z1`, créée depuis `z0`) : AY-3-8912 minimal.
+  NOTE préalable écrite AVANT implémentation : `resultats/z1/NOTE-Z1.md`
+  (hypothèses H1-H6, grille de verdict V1-V8, discriminants).
+  **Finding en arbitrage** : formes d'enveloppe 4-7 du VHDL du core
+  (maintien à 0 après wrap au lieu du niveau final 31 prévu par spec §6) —
+  preuve : `resultats/z1/env_sim.py` + `env_sim_sortie.txt`.
+  **En attente des arbitrages Jérôme Q1-Q5** (voir NOTE §5) avant
+  implémentation.
+- **Aucune modification du code ZOT à ce jour.**
 - **Remotes** : `origin` = antirez/ZOT (amont, lecture seule de fait) ;
   `fork` = `git@github.com:jsavidan/ZOTSynth.git` en fetch, **pushurl =
   `https://github.com/jsavidan/ZOTSynth.git`** (la clé SSH de la machine
